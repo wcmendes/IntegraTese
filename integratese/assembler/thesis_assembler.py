@@ -735,6 +735,7 @@ class ThesisAssembler:
         p_resumo = doc.add_paragraph()
         p_resumo.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
         p_resumo.paragraph_format.line_spacing = 1.5
+        p_resumo.paragraph_format.first_line_indent = Cm(0)
         run_resumo = p_resumo.add_run(metadata.resumo)
         run_resumo.font.name = self.config.body_font
         run_resumo.font.size = Pt(self.config.body_size)
@@ -742,6 +743,7 @@ class ThesisAssembler:
         # Palavras-chave
         p_kw = doc.add_paragraph()
         p_kw.paragraph_format.line_spacing = 1.5
+        p_kw.paragraph_format.first_line_indent = Cm(0)
         kw_text = "Palavras-chave: " + "; ".join(metadata.palavras_chave) + "."
         run_kw = p_kw.add_run(kw_text)
         run_kw.font.name = self.config.body_font
@@ -765,6 +767,7 @@ class ThesisAssembler:
         p_abstract = doc.add_paragraph()
         p_abstract.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
         p_abstract.paragraph_format.line_spacing = 1.5
+        p_abstract.paragraph_format.first_line_indent = Cm(0)
         run_abstract = p_abstract.add_run(metadata.abstract)
         run_abstract.font.name = self.config.body_font
         run_abstract.font.size = Pt(self.config.body_size)
@@ -772,6 +775,7 @@ class ThesisAssembler:
         # Keywords
         p_kw = doc.add_paragraph()
         p_kw.paragraph_format.line_spacing = 1.5
+        p_kw.paragraph_format.first_line_indent = Cm(0)
         kw_text = "Keywords: " + "; ".join(metadata.keywords) + "."
         run_kw = p_kw.add_run(kw_text)
         run_kw.font.name = self.config.body_font
@@ -1069,9 +1073,25 @@ class ThesisAssembler:
         """Insere uma lista de parágrafos do modelo interno no documento Word.
 
         Transfere texto e formatação básica (negrito, itálico, fonte) de cada
-        run para o documento destino.
+        run para o documento destino. Quando o parágrafo contém elementos
+        complexos (imagens w:drawing/w:pict ou campos Zotero w:fldChar),
+        usa deep copy do XML para preservá-los intactos.
         """
         for para in paragraphs:
+            # Se o parágrafo tem XML element com drawings/pictures/fields,
+            # use deep copy para preservar imagens e campos Zotero
+            if hasattr(para, '_element') and para._element is not None:
+                xml_str = para._element.xml if hasattr(para._element, 'xml') else ''
+                has_complex_content = (
+                    'w:drawing' in xml_str
+                    or 'w:pict' in xml_str
+                    or 'w:fldChar' in xml_str
+                )
+                if has_complex_content:
+                    new_elem = copy.deepcopy(para._element)
+                    doc.element.body.append(new_elem)
+                    continue
+
             p = doc.add_paragraph()
             p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
 

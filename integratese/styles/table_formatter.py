@@ -76,7 +76,7 @@ class TableFormatter:
         logger.debug("Título de tabela formatado: '%s'", full_text)
 
     def format_content(self, table: Table) -> None:
-        """Aplica formatação de conteúdo à tabela: Arial 10 em todas as células.
+        """Aplica formatação de conteúdo à tabela: Arial 10, espaçamento 10pt depois, múltiplos 1.15.
 
         Args:
             table: Tabela python-docx a formatar.
@@ -84,6 +84,9 @@ class TableFormatter:
         for row in table.rows:
             for cell in row.cells:
                 for paragraph in cell.paragraphs:
+                    paragraph.paragraph_format.space_before = Pt(0)
+                    paragraph.paragraph_format.space_after = Pt(10)
+                    paragraph.paragraph_format.line_spacing = 1.15
                     for run in paragraph.runs:
                         run.font.name = self.caption_font
                         run.font.size = Pt(self.caption_size)

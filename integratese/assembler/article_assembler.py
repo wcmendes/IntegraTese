@@ -20,6 +20,7 @@ Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7
 
 from __future__ import annotations
 
+import copy
 import logging
 import re
 from dataclasses import dataclass, field
@@ -479,6 +480,9 @@ class ArticleAssembler:
         Transfere o texto e aplica: Arial 12, espaçamento simples, sem espaço
         entre parágrafos, recuo 1.25cm.
 
+        Se o parágrafo contém imagens (w:drawing, w:pict) ou campos Zotero
+        (w:fldChar), usa deep copy do XML para preservar esses elementos.
+
         Args:
             doc: Documento final.
             source_para: Parágrafo fonte.
@@ -487,6 +491,27 @@ class ArticleAssembler:
         if not text.strip():
             # Preservar parágrafos vazios (pode ser intencional)
             doc.add_paragraph()
+            return
+
+        # Check for complex content (images or Zotero fields)
+        source_xml = source_para._element.xml
+        has_complex_content = (
+            'w:drawing' in source_xml
+            or 'w:pict' in source_xml
+            or 'w:fldChar' in source_xml
+        )
+
+        if has_complex_content:
+            # Deep copy the entire paragraph XML to preserve images and fields
+            new_elem = copy.deepcopy(source_para._element)
+            doc.element.body.append(new_elem)
+            # Apply formatting to the copied paragraph
+            new_para = Paragraph(new_elem, doc)
+            new_para.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+            new_para.paragraph_format.space_before = Pt(self.template.body_spacing_before)
+            new_para.paragraph_format.space_after = Pt(self.template.body_spacing_after)
+            new_para.paragraph_format.line_spacing = self.template.body_line_spacing
+            new_para.paragraph_format.first_line_indent = Cm(self.template.body_paragraph_indent)
             return
 
         para = doc.add_paragraph()
