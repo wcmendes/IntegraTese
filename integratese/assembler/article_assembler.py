@@ -1,0 +1,597 @@
+"""Assembler para modo artigo isolado.
+
+Gera um documento Word (.docx) formatado conforme normas FUCAPE para um
+artigo acadêmico individual, sem a estrutura completa da tese.
+
+Estrutura do documento gerado:
+1. Página de informações (título, autor, titulação, vínculo institucional,
+   e-mail, ORCID, resumo, palavras-chave, abstract, keywords)
+2. Texto do artigo com formatação FUCAPE
+
+Formatação aplicada:
+- Margens: superior 3cm, inferior 2cm, esquerda 3cm, direita 2cm
+- Espaçamento simples entre linhas
+- Sem espaço entre parágrafos
+- Recuo de parágrafo de 1,25cm na primeira linha
+- Numeração de elementos gráficos a partir de 1
+
+Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Optional
+
+from docx import Document
+from docx.enum.section import WD_ORIENT
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Cm, Pt
+from docx.table import Table
+from docx.text.paragraph import Paragraph
+
+from integratese.models.config import TemplateConfig
+from integratese.models.metadata import Metadata
+from integratese.styles.figure_formatter import FigureFormatter
+from integratese.styles.table_formatter import TableFormatter
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass
+class ArticleMetadata:
+    """Metadados específicos para formatação do artigo isolado.
+
+    Contém as informações exibidas na página de informações do artigo.
+    """
+
+    titulo: str
+    autor: str
+    titulacao: str = ""
+    vinculo_institucional: str = ""
+    email: str = ""
+    orcid: str = ""
+    resumo: str = ""
+    palavras_chave: list[str] = field(default_factory=list)
+    abstract: str = ""
+    keywords: list[str] = field(default_factory=list)
+
+    @classmethod
+    def from_metadata(cls, metadata: Metadata) -> ArticleMetadata:
+        """Cria ArticleMetadata a partir de um objeto Metadata da tese.
+
+        Args:
+            metadata: Metadados gerais da tese.
+
+        Returns:
+            ArticleMetadata com campos preenchidos a partir dos metadados.
+        """
+        return cls(
+            titulo=metadata.titulo,
+            autor=metadata.autor,
+            titulacao="",  # Não disponível no Metadata geral
+            vinculo_institucional=metadata.unidade,
+            email="",
+            orcid="",
+            resumo=metadata.resumo,
+            palavras_chave=list(metadata.palavras_chave),
+            abstract=metadata.abstract,
+            keywords=list(metadata.keywords),
+        )
+
+
+# Configuração específica do modo artigo isolado
+_ARTICLE_TEMPLATE = TemplateConfig(
+    margin_top=3.0,
+    margin_bottom=2.0,
+    margin_left=3.0,
+    margin_right=2.0,
+    body_font="Arial",
+    body_size=12.0,
+    body_line_spacing=1.0,  # Simples (diferente da tese que é duplo)
+    body_paragraph_indent=1.25,
+    body_spacing_before=0.0,  # Sem espaço entre parágrafos
+    body_spacing_after=0.0,  # Sem espaço entre parágrafos
+    body_alignment="justify",
+    heading_font="Arial",
+    heading_size=12.0,
+    heading_spacing_before=24.0,
+    heading_spacing_after=24.0,
+    heading_line_spacing=1.0,
+    caption_font="Arial",
+    caption_size=10.0,
+)
+
+
+class ArticleAssembler:
+    """Assembler para geração de artigo isolado no padrão FUCAPE.
+
+    Gera um documento Word completo com página de informações seguida
+    do texto do artigo, aplicando formatação conforme normas FUCAPE.
+
+    Args:
+        template: Configuração de template. Se None, usa config de artigo isolado.
+    """
+
+    def __init__(self, template: Optional[TemplateConfig] = None) -> None:
+        self.template = template or _ARTICLE_TEMPLATE
+        self._table_formatter = TableFormatter(self.template)
+        self._figure_formatter = FigureFormatter(self.template)
+
+    def assemble(
+        self,
+        article_metadata: ArticleMetadata,
+        source_doc: Optional[Document] = None,
+    ) -> Document:
+        """Monta o documento do artigo isolado completo.
+
+        Cria um novo documento com página de informações e, se fornecido,
+        insere o conteúdo do documento fonte com formatação aplicada.
+
+        Args:
+            article_metadata: Metadados do artigo (título, autor, resumo, etc.).
+            source_doc: Documento fonte com o texto do artigo (opcional).
+
+        Returns:
+            Documento Word formatado pronto para salvar.
+        """
+        doc = Document()
+        self._apply_page_setup(doc)
+        self._build_info_page(doc, article_metadata)
+
+        if source_doc is not None:
+            self._insert_article_content(doc, source_doc)
+
+        logger.info("Artigo isolado montado: '%s'", article_metadata.titulo[:60])
+        return doc
+
+    def _apply_page_setup(self, doc: Document) -> None:
+        """Aplica configuração de página (margens, tamanho A4).
+
+        Args:
+            doc: Documento python-docx a configurar.
+        """
+        for section in doc.sections:
+            section.page_width = Cm(21.0)
+            section.page_height = Cm(29.7)
+            section.orientation = WD_ORIENT.PORTRAIT
+            section.top_margin = Cm(self.template.margin_top)
+            section.bottom_margin = Cm(self.template.margin_bottom)
+            section.left_margin = Cm(self.template.margin_left)
+            section.right_margin = Cm(self.template.margin_right)
+
+    def _build_info_page(self, doc: Document, meta: ArticleMetadata) -> None:
+        """Constrói a página de informações do artigo.
+
+        Insere na ordem: título, autor, titulação, vínculo institucional,
+        e-mail, ORCID, resumo, palavras-chave, abstract, keywords.
+
+        Args:
+            doc: Documento python-docx onde inserir a página.
+            meta: Metadados do artigo.
+        """
+        # Título — centralizado, negrito, maiúsculas, Arial 12
+        title_para = doc.add_paragraph()
+        title_para.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        title_para.paragraph_format.space_before = Pt(0)
+        title_para.paragraph_format.space_after = Pt(12)
+        title_para.paragraph_format.line_spacing = 1.0
+        run = title_para.add_run(meta.titulo.upper())
+        run.bold = True
+        run.font.name = "Arial"
+        run.font.size = Pt(12)
+
+        # Autor — centralizado, Arial 12
+        self._add_info_line(doc, meta.autor, bold=True, alignment=WD_ALIGN_PARAGRAPH.CENTER)
+
+        # Titulação — se fornecida
+        if meta.titulacao:
+            self._add_info_line(doc, meta.titulacao, alignment=WD_ALIGN_PARAGRAPH.CENTER)
+
+        # Vínculo institucional — se fornecido
+        if meta.vinculo_institucional:
+            self._add_info_line(
+                doc, meta.vinculo_institucional, alignment=WD_ALIGN_PARAGRAPH.CENTER
+            )
+
+        # E-mail — se fornecido
+        if meta.email:
+            self._add_info_line(doc, meta.email, alignment=WD_ALIGN_PARAGRAPH.CENTER)
+
+        # ORCID — se fornecido
+        if meta.orcid:
+            self._add_info_line(doc, meta.orcid, alignment=WD_ALIGN_PARAGRAPH.CENTER)
+
+        # Resumo
+        if meta.resumo:
+            self._add_section_label(doc, "RESUMO")
+            self._add_abstract_text(doc, meta.resumo)
+
+        # Palavras-chave
+        if meta.palavras_chave:
+            kw_text = f"Palavras-chave: {'; '.join(meta.palavras_chave)}."
+            self._add_keywords_line(doc, kw_text)
+
+        # Abstract
+        if meta.abstract:
+            self._add_section_label(doc, "ABSTRACT")
+            self._add_abstract_text(doc, meta.abstract)
+
+        # Keywords
+        if meta.keywords:
+            kw_text = f"Keywords: {'; '.join(meta.keywords)}."
+            self._add_keywords_line(doc, kw_text)
+
+        # Quebra de página após a página de informações
+        doc.add_page_break()
+
+    def _add_info_line(
+        self,
+        doc: Document,
+        text: str,
+        bold: bool = False,
+        alignment: int = WD_ALIGN_PARAGRAPH.LEFT,
+    ) -> Paragraph:
+        """Adiciona uma linha de informação ao documento.
+
+        Args:
+            doc: Documento python-docx.
+            text: Texto da linha.
+            bold: Se deve ser negrito.
+            alignment: Alinhamento do parágrafo.
+
+        Returns:
+            O parágrafo adicionado.
+        """
+        para = doc.add_paragraph()
+        para.paragraph_format.alignment = alignment
+        para.paragraph_format.space_before = Pt(0)
+        para.paragraph_format.space_after = Pt(0)
+        para.paragraph_format.line_spacing = 1.0
+        run = para.add_run(text)
+        run.bold = bold
+        run.font.name = "Arial"
+        run.font.size = Pt(12)
+        return para
+
+    def _add_section_label(self, doc: Document, label: str) -> Paragraph:
+        """Adiciona um rótulo de seção (RESUMO, ABSTRACT) ao documento.
+
+        Args:
+            doc: Documento python-docx.
+            label: Texto do rótulo (ex: 'RESUMO', 'ABSTRACT').
+
+        Returns:
+            O parágrafo adicionado.
+        """
+        para = doc.add_paragraph()
+        para.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        para.paragraph_format.space_before = Pt(12)
+        para.paragraph_format.space_after = Pt(6)
+        para.paragraph_format.line_spacing = 1.0
+        run = para.add_run(label)
+        run.bold = True
+        run.font.name = "Arial"
+        run.font.size = Pt(12)
+        return para
+
+    def _add_abstract_text(self, doc: Document, text: str) -> Paragraph:
+        """Adiciona o texto do resumo/abstract formatado.
+
+        Args:
+            doc: Documento python-docx.
+            text: Texto do resumo ou abstract.
+
+        Returns:
+            O parágrafo adicionado.
+        """
+        para = doc.add_paragraph()
+        para.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+        para.paragraph_format.space_before = Pt(0)
+        para.paragraph_format.space_after = Pt(0)
+        para.paragraph_format.line_spacing = 1.0
+        para.paragraph_format.first_line_indent = Cm(self.template.body_paragraph_indent)
+        run = para.add_run(text)
+        run.font.name = "Arial"
+        run.font.size = Pt(12)
+        return para
+
+    def _add_keywords_line(self, doc: Document, text: str) -> Paragraph:
+        """Adiciona linha de palavras-chave/keywords formatada.
+
+        Args:
+            doc: Documento python-docx.
+            text: Texto completo (ex: 'Palavras-chave: x; y; z.').
+
+        Returns:
+            O parágrafo adicionado.
+        """
+        para = doc.add_paragraph()
+        para.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+        para.paragraph_format.space_before = Pt(6)
+        para.paragraph_format.space_after = Pt(0)
+        para.paragraph_format.line_spacing = 1.0
+        run = para.add_run(text)
+        run.font.name = "Arial"
+        run.font.size = Pt(12)
+        run.bold = False
+        return para
+
+    def _insert_article_content(self, doc: Document, source_doc: Document) -> None:
+        """Insere o conteúdo do artigo fonte no documento final.
+
+        Percorre os parágrafos e tabelas do documento fonte, aplica a formatação
+        do artigo isolado e numera elementos gráficos a partir de 1.
+
+        Args:
+            doc: Documento final onde inserir o conteúdo.
+            source_doc: Documento fonte com o texto do artigo.
+        """
+        counters = ElementCounters()
+
+        for element in self._iter_body_elements(source_doc):
+            if isinstance(element, Paragraph):
+                self._transfer_paragraph(doc, element, counters)
+            elif isinstance(element, Table):
+                self._transfer_table(doc, element, counters)
+
+    def _iter_body_elements(self, doc: Document):
+        """Itera sobre elementos do body do documento na ordem do XML.
+
+        Yields:
+            Paragraph ou Table na ordem em que aparecem.
+        """
+        from docx.oxml.ns import qn as _qn
+
+        body = doc.element.body
+        for child in body:
+            if child.tag == _qn("w:p"):
+                yield Paragraph(child, doc)
+            elif child.tag == _qn("w:tbl"):
+                yield Table(child, doc)
+
+    def _transfer_paragraph(
+        self, doc: Document, source_para: Paragraph, counters: "ElementCounters"
+    ) -> None:
+        """Transfere um parágrafo do fonte para o documento final com formatação.
+
+        Detecta se o parágrafo é um título de ilustração ou tabela para
+        aplicar numeração adequada.
+
+        Args:
+            doc: Documento final.
+            source_para: Parágrafo do documento fonte.
+            counters: Contadores de elementos gráficos.
+        """
+        text = source_para.text.strip()
+
+        # Detectar captions de figuras/quadros/gráficos
+        fig_match = re.match(
+            r"^(Figura|Quadro|Gráfico)\s+\d+\s*[\u2014\-\u2013]\s*(.+)$",
+            text,
+            re.IGNORECASE,
+        )
+        if fig_match:
+            illustration_type = fig_match.group(1).capitalize()
+            # Normalizar tipo
+            if illustration_type == "Figura":
+                number = counters.next_figure()
+            elif illustration_type == "Quadro":
+                number = counters.next_chart()
+            else:
+                number = counters.next_graph()
+
+            title = fig_match.group(2).strip()
+            para = doc.add_paragraph()
+            self._figure_formatter.format_title(para, illustration_type, number, title)
+            return
+
+        # Detectar captions de tabelas
+        table_match = re.match(
+            r"^Tabela\s+\d+\s*[\u2014\-\u2013]\s*(.+)$",
+            text,
+            re.IGNORECASE,
+        )
+        if table_match:
+            number = counters.next_table()
+            title = table_match.group(1).strip()
+            para = doc.add_paragraph()
+            self._table_formatter.format_title(para, number, title)
+            return
+
+        # Detectar fonte (abaixo de tabela/ilustração)
+        source_match = re.match(r"^Fonte:\s*(.+)$", text, re.IGNORECASE)
+        if source_match:
+            source_text = source_match.group(1).strip()
+            para = doc.add_paragraph()
+            # Aplica formatação Arial 10
+            para.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.LEFT
+            para.paragraph_format.space_before = Pt(0)
+            para.paragraph_format.space_after = Pt(0)
+            para.paragraph_format.line_spacing = 1.0
+            run = para.add_run(f"Fonte: {source_text}")
+            run.font.name = self.template.caption_font
+            run.font.size = Pt(self.template.caption_size)
+            run.bold = False
+            return
+
+        # Detectar se é heading
+        style_name = source_para.style.name if source_para.style else ""
+        if style_name.startswith("Heading"):
+            self._transfer_heading(doc, source_para, style_name)
+            return
+
+        # Parágrafo normal — aplicar formatação de artigo isolado
+        self._add_body_paragraph(doc, source_para)
+
+    def _transfer_heading(
+        self, doc: Document, source_para: Paragraph, style_name: str
+    ) -> None:
+        """Transfere um heading do fonte aplicando formatação FUCAPE.
+
+        Args:
+            doc: Documento final.
+            source_para: Parágrafo heading do documento fonte.
+            style_name: Nome do estilo (ex: 'Heading 1').
+        """
+        text = source_para.text.strip()
+        level = 1
+        if "2" in style_name:
+            level = 2
+        elif "3" in style_name:
+            level = 3
+        elif "4" in style_name:
+            level = 4
+
+        para = doc.add_paragraph()
+        para.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        para.paragraph_format.space_before = Pt(self.template.heading_spacing_before)
+        para.paragraph_format.space_after = Pt(self.template.heading_spacing_after)
+        para.paragraph_format.line_spacing = self.template.heading_line_spacing
+
+        # Aplicar case e negrito conforme nível
+        if level == 1:
+            formatted_text = text.upper()
+            bold = True
+        elif level == 2:
+            formatted_text = text.upper()
+            bold = False
+        elif level == 3:
+            formatted_text = text.capitalize() if text else text
+            bold = True
+        else:  # level 4
+            formatted_text = text.capitalize() if text else text
+            bold = False
+
+        run = para.add_run(formatted_text)
+        run.bold = bold
+        run.font.name = self.template.heading_font
+        run.font.size = Pt(self.template.heading_size)
+
+    def _add_body_paragraph(self, doc: Document, source_para: Paragraph) -> None:
+        """Adiciona um parágrafo de corpo de texto com formatação de artigo isolado.
+
+        Transfere o texto e aplica: Arial 12, espaçamento simples, sem espaço
+        entre parágrafos, recuo 1.25cm.
+
+        Args:
+            doc: Documento final.
+            source_para: Parágrafo fonte.
+        """
+        text = source_para.text
+        if not text.strip():
+            # Preservar parágrafos vazios (pode ser intencional)
+            doc.add_paragraph()
+            return
+
+        para = doc.add_paragraph()
+        para.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+        para.paragraph_format.space_before = Pt(self.template.body_spacing_before)
+        para.paragraph_format.space_after = Pt(self.template.body_spacing_after)
+        para.paragraph_format.line_spacing = self.template.body_line_spacing
+        para.paragraph_format.first_line_indent = Cm(self.template.body_paragraph_indent)
+
+        # Transferir runs preservando italic (para palavras estrangeiras etc.)
+        for source_run in source_para.runs:
+            run = para.add_run(source_run.text)
+            run.font.name = self.template.body_font
+            run.font.size = Pt(self.template.body_size)
+            run.bold = source_run.bold
+            run.italic = source_run.italic
+
+        # Se não havia runs (texto via .text), adicionar como run único
+        if not source_para.runs and text:
+            run = para.add_run(text)
+            run.font.name = self.template.body_font
+            run.font.size = Pt(self.template.body_size)
+
+    def _transfer_table(
+        self, doc: Document, source_table: Table, counters: "ElementCounters"
+    ) -> None:
+        """Transfere uma tabela do documento fonte com formatação FUCAPE.
+
+        Cria uma nova tabela no documento final, copia o conteúdo das células,
+        aplica formatação Arial 10 e remove bordas laterais.
+
+        Args:
+            doc: Documento final.
+            source_table: Tabela do documento fonte.
+            counters: Contadores de elementos gráficos.
+        """
+        rows = len(source_table.rows)
+        cols = len(source_table.columns)
+
+        if rows == 0 or cols == 0:
+            return
+
+        # Criar tabela no documento final
+        new_table = doc.add_table(rows=rows, cols=cols)
+
+        # Copiar conteúdo das células
+        for i, row in enumerate(source_table.rows):
+            for j, cell in enumerate(row.cells):
+                target_cell = new_table.cell(i, j)
+                target_cell.text = cell.text
+
+        # Aplicar formatação FUCAPE
+        self._table_formatter.format_content(new_table)
+        self._table_formatter.remove_lateral_borders(new_table)
+
+
+@dataclass
+class ElementCounters:
+    """Contadores de numeração de elementos gráficos para o artigo.
+
+    Todos os contadores iniciam em 0 e são incrementados sob demanda.
+    O primeiro elemento recebe número 1.
+    """
+
+    _figure_count: int = 0
+    _table_count: int = 0
+    _chart_count: int = 0  # Quadro
+    _graph_count: int = 0  # Gráfico
+
+    def next_figure(self) -> int:
+        """Retorna o próximo número de figura e incrementa o contador."""
+        self._figure_count += 1
+        return self._figure_count
+
+    def next_table(self) -> int:
+        """Retorna o próximo número de tabela e incrementa o contador."""
+        self._table_count += 1
+        return self._table_count
+
+    def next_chart(self) -> int:
+        """Retorna o próximo número de quadro e incrementa o contador."""
+        self._chart_count += 1
+        return self._chart_count
+
+    def next_graph(self) -> int:
+        """Retorna o próximo número de gráfico e incrementa o contador."""
+        self._graph_count += 1
+        return self._graph_count
+
+    @property
+    def figure_count(self) -> int:
+        """Contagem atual de figuras."""
+        return self._figure_count
+
+    @property
+    def table_count(self) -> int:
+        """Contagem atual de tabelas."""
+        return self._table_count
+
+    @property
+    def chart_count(self) -> int:
+        """Contagem atual de quadros."""
+        return self._chart_count
+
+    @property
+    def graph_count(self) -> int:
+        """Contagem atual de gráficos."""
+        return self._graph_count

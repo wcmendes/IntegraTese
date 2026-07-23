@@ -139,7 +139,7 @@ Implementação incremental do IntegraTese — aplicação CLI Python para integ
 - [~] 5. Checkpoint - Parser, Style Engine e Zotero
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 6. Structure Detector e Content Mapper
+- [x] 6. Structure Detector e Content Mapper
   - [x] 6.1 Implementar detector de estrutura por estilos
     - Criar `integratese/detector/__init__.py`
     - Criar `integratese/detector/style_detector.py`
@@ -153,7 +153,7 @@ Implementação incremental do IntegraTese — aplicação CLI Python para integ
     - Implementar confidence score para sugestões
     - _Requirements: 13.1, 13.4_
 
-  - [~] 6.3 Implementar content mapper
+  - [x] 6.3 Implementar content mapper
     - Criar `integratese/mapper/__init__.py`
     - Criar `integratese/mapper/content_mapper.py` com classe ContentMapper
     - Implementar `map_interactive`: solicitar mapeamento ao usuário
@@ -166,47 +166,47 @@ Implementação incremental do IntegraTese — aplicação CLI Python para integ
     - **Property 10: Structure Detection from Heading Styles**
     - **Validates: Requirements 13.1, 13.2**
 
-- [ ] 7. Document Assembler — Montagem do documento final
-  - [~] 7.1 Implementar assembler modo tese
+- [x] 7. Document Assembler — Montagem do documento final
+  - [x] 7.1 Implementar assembler modo tese
     - Criar `integratese/assembler/__init__.py`
     - Criar `integratese/assembler/thesis_assembler.py` com classe ThesisAssembler
     - Implementar montagem na ordem: capa, folha de rosto, ficha catalográfica, folha de aprovação, dedicatória, agradecimentos, epígrafe, resumo, abstract, listas, sumário, introdução, artigos, conclusão
     - Implementar inserção de conteúdo dos artigos com estrutura completa (resumo, seções, referências, apêndices, anexos)
     - _Requirements: 2.1, 2.4, 27.1, 27.2, 42.1, 42.2_
 
-  - [~] 7.2 Implementar gerador de páginas de capa e pré-textuais
+  - [x] 7.2 Implementar gerador de páginas de capa e pré-textuais
     - Criar `integratese/assembler/cover_generator.py`
     - Implementar capa: instituição, autor, título, cidade, ano com espaçamentos exatos
     - Implementar folha de rosto e folha de aprovação
     - Implementar dedicatória (15cm do topo, recuo 10cm) e epígrafe (2cm do rodapé, recuo 7cm)
     - _Requirements: 2.2, 2.3, 23.1, 23.2, 23.3_
 
-  - [~] 7.3 Implementar gerador de ficha catalográfica
+  - [x] 7.3 Implementar gerador de ficha catalográfica
     - Criar `integratese/assembler/catalog_card.py`
     - Implementar geração com: autor (sobrenome), título, ano, folhas, natureza, orientador, programa, palavras-chave, classificação
     - Posicionar no verso da folha de rosto
     - _Requirements: 36.1, 36.2, 36.3, 36.4_
 
-  - [~] 7.4 Implementar gerador de sumário automático
+  - [x] 7.4 Implementar gerador de sumário automático
     - Criar `integratese/assembler/toc_generator.py`
     - Implementar campo TOC do Word com heading styles (Heading 1/2/3)
     - Formatar título "SUMÁRIO" centralizado, negrito, maiúsculas, Arial 12
     - Espaçamento 1,5 entre entradas, numeração de página
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5_
 
-  - [~] 7.5 Implementar gerador de listas (ilustrações e tabelas)
+  - [x] 7.5 Implementar gerador de listas (ilustrações e tabelas)
     - Criar `integratese/assembler/list_generator.py`
     - Implementar threshold de 5 itens para geração
     - Formatar: título centralizado, negrito, maiúsculas; conteúdo com tipo, número, descrição, página
     - _Requirements: 17.1, 17.2, 17.3, 17.4_
 
-  - [~] 7.6 Implementar paginação
+  - [x] 7.6 Implementar paginação
     - Criar `integratese/assembler/pagination.py`
     - Implementar algarismos arábicos no canto superior direito
     - Contagem a partir da folha de rosto, exibição a partir da parte textual
     - _Requirements: 4.8_
 
-  - [~] 7.7 Implementar assembler modo artigo isolado
+  - [x] 7.7 Implementar assembler modo artigo isolado
     - Criar `integratese/assembler/article_assembler.py`
     - Implementar estrutura: página de informações (título, autor, titulação, e-mail, ORCID, resumo, palavras-chave, abstract, keywords) + texto do artigo
     - Aplicar margens 3/2/3/2, espaçamento simples, sem espaço entre parágrafos, recuo 1.25cm
@@ -218,7 +218,7 @@ Implementação incremental do IntegraTese — aplicação CLI Python para integ
     - **Validates: Requirements 17.1, 17.2, 17.4**
 
 - [ ] 8. Cross-Reference Updater e Numeração
-  - [~] 8.1 Implementar numeração independente por artigo
+  - [x] 8.1 Implementar numeração independente por artigo
     - Criar `integratese/references/__init__.py`
     - Criar `integratese/references/numbering.py`
     - Implementar renumeração de figuras, tabelas, quadros, equações a partir de 1 por artigo
@@ -226,7 +226,7 @@ Implementação incremental do IntegraTese — aplicação CLI Python para integ
     - Implementar renomeação de apêndices/anexos (A, B, C...) por artigo
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 15.2, 28.1, 28.2, 28.3_
 
-  - [~] 8.2 Implementar atualizador de referências cruzadas
+  - [x] 8.2 Implementar atualizador de referências cruzadas
     - Criar `integratese/references/cross_ref_updater.py`
     - Implementar regex para padrões: "Tabela N", "Figura N", "Quadro N", "Gráfico N"
     - Implementar atualização de números no texto conforme numbering_map
