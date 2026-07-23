@@ -33,7 +33,7 @@ class ExecutionRecord:
     """
 
     timestamp: str
-    mode: Literal["tese", "artigo", "dry_run", "preview"]
+    mode: Literal["tese", "artigo", "dry_run", "preview", "template_revista"]
     sources: list[str]
     metadata_path: Optional[str] = None
     output_path: Optional[str] = None

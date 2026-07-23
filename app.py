@@ -97,7 +97,7 @@ with st.sidebar:
     st.markdown("---")
     page = st.radio(
         "🧭 Navegação",
-        ["🎓 Modo Tese", "📝 Modo Artigo", "🔍 Preview", "✅ Validação", "⚙️ Configurações"],
+        ["🎓 Modo Tese", "📝 Modo Artigo", "📐 Template de Revista", "🔍 Preview", "✅ Validação", "⚙️ Configurações"],
         index=0,
     )
     st.markdown("---")
@@ -601,6 +601,11 @@ elif page == "📝 Modo Artigo":
             help="Se marcado, aplica formatação FUCAPE ao conteúdo sem adicionar uma capa com metadados",
         )
 
+        with st.expander("📐 Usar template customizado (opcional)"):
+            custom_tmpl = st.file_uploader("Template .docx", type=["docx"], key="art_custom_template")
+            if custom_tmpl:
+                st.info(f"Template: `{custom_tmpl.name}` — será usado em vez do padrão FUCAPE")
+
         with st.expander("📋 Metadados (opcional — detectados automaticamente do documento)", expanded=False):
             st.info("Se deixar em branco, o sistema tentará extrair do documento automaticamente.")
             col1, col2 = st.columns(2)
@@ -631,6 +636,37 @@ elif page == "📝 Modo Artigo":
                 # Extrair metadados automaticamente se não fornecidos
                 progress.progress(40, text="Detectando metadados...")
                 assembler = ArticleAssembler()
+
+                # Usar template customizado se fornecido
+                if custom_tmpl:
+                    from integratese.assembler.template_loader import load_custom_template
+                    tmpl_tmp_dir = Path(tempfile.mkdtemp(prefix="integratese_tmpl_"))
+                    tmpl_path = tmpl_tmp_dir / custom_tmpl.name
+                    tmpl_path.write_bytes(custom_tmpl.getvalue())
+                    try:
+                        custom_config = load_custom_template(tmpl_path)
+                        assembler = ArticleAssembler(template=custom_config)
+                    except Exception:
+                        # Fallback: extract margins/fonts manually
+                        from integratese.models.config import TemplateConfig
+                        tmpl_doc = DocxDocument(str(tmpl_path))
+                        custom_config = TemplateConfig()
+                        if tmpl_doc.sections:
+                            s = tmpl_doc.sections[0]
+                            if s.top_margin: custom_config.margin_top = s.top_margin.cm
+                            if s.bottom_margin: custom_config.margin_bottom = s.bottom_margin.cm
+                            if s.left_margin: custom_config.margin_left = s.left_margin.cm
+                            if s.right_margin: custom_config.margin_right = s.right_margin.cm
+                        try:
+                            normal = tmpl_doc.styles['Normal']
+                            if normal.font.name:
+                                custom_config.body_font = normal.font.name
+                                custom_config.heading_font = normal.font.name
+                            if normal.font.size:
+                                custom_config.body_size = normal.font.size.pt
+                        except (KeyError, AttributeError):
+                            pass
+                        assembler = ArticleAssembler(template=custom_config)
 
                 if not art_titulo:
                     auto_meta = assembler.extract_metadata_from_doc(source_doc)
@@ -675,6 +711,124 @@ elif page == "📝 Modo Artigo":
                 record_history("artigo", [art_file.name], "failure", elapsed, str(e))
                 st.error(f"❌ Erro ao formatar artigo: {e}")
                 st.exception(e)
+
+
+# ===========================================================================
+# PÁGINA: Template de Revista
+# ===========================================================================
+
+elif page == "📐 Template de Revista":
+    st.header("📐 Aplicar Template de Revista")
+    st.markdown(
+        "Aplique a formatação de um template de revista ou congresso ao seu artigo. "
+        "O conteúdo (texto, imagens, campos Zotero) é preservado integralmente — "
+        "apenas a formatação (fonte, margens, espaçamento) é alterada."
+    )
+
+    col1, col2 = st.columns(2)
+    with col1:
+        tmpl_article = st.file_uploader("📄 Seu artigo (.docx)", type=["docx"], key="tmpl_article")
+    with col2:
+        tmpl_template = st.file_uploader("📐 Template da revista (.docx)", type=["docx"], key="tmpl_template")
+
+    if tmpl_article and tmpl_template:
+        st.success(f"✓ Artigo: `{tmpl_article.name}` | Template: `{tmpl_template.name}`")
+
+        if st.button("🔄 Aplicar Template", type="primary", use_container_width=True):
+            start_time = time.time()
+            progress = st.progress(0, text="Processando...")
+
+            try:
+                from integratese.assembler.article_assembler import ArticleAssembler, ArticleMetadata
+                from integratese.assembler.template_loader import load_custom_template, validate_custom_template
+                from docx import Document as DocxDocument
+
+                # Save files
+                progress.progress(15, text="Carregando arquivos...")
+                tmp_dir = Path(tempfile.mkdtemp(prefix="integratese_tmpl_"))
+                art_path = tmp_dir / tmpl_article.name
+                art_path.write_bytes(tmpl_article.getvalue())
+                tmpl_path = tmp_dir / tmpl_template.name
+                tmpl_path.write_bytes(tmpl_template.getvalue())
+
+                # Validate template
+                progress.progress(30, text="Validando template...")
+                errors = validate_custom_template(tmpl_path)
+                if errors:
+                    st.warning("⚠️ Template sem estilos Heading completos. Usando apenas margens e fontes.")
+
+                # Load template config
+                progress.progress(45, text="Extraindo formatação do template...")
+                try:
+                    template_config = load_custom_template(tmpl_path)
+                except Exception:
+                    # Fallback: at least extract margins from template
+                    from integratese.models.config import TemplateConfig
+                    tmpl_doc = DocxDocument(str(tmpl_path))
+                    template_config = TemplateConfig()
+                    if tmpl_doc.sections:
+                        s = tmpl_doc.sections[0]
+                        if s.top_margin: template_config.margin_top = s.top_margin.cm
+                        if s.bottom_margin: template_config.margin_bottom = s.bottom_margin.cm
+                        if s.left_margin: template_config.margin_left = s.left_margin.cm
+                        if s.right_margin: template_config.margin_right = s.right_margin.cm
+                    # Try to get font from Normal style
+                    try:
+                        normal = tmpl_doc.styles['Normal']
+                        if normal.font.name:
+                            template_config.body_font = normal.font.name
+                            template_config.heading_font = normal.font.name
+                            template_config.caption_font = normal.font.name
+                        if normal.font.size:
+                            template_config.body_size = normal.font.size.pt
+                            template_config.heading_size = normal.font.size.pt
+                    except (KeyError, AttributeError):
+                        pass
+
+                # Show detected config
+                with st.expander("📊 Formatação detectada do template"):
+                    st.write(f"- Fonte: {template_config.body_font} {template_config.body_size}pt")
+                    st.write(f"- Margens: superior {template_config.margin_top}cm, inferior {template_config.margin_bottom}cm, esquerda {template_config.margin_left}cm, direita {template_config.margin_right}cm")
+                    st.write(f"- Espaçamento corpo: {template_config.body_line_spacing}")
+                    st.write(f"- Heading: {template_config.heading_font} {template_config.heading_size}pt")
+
+                # Apply to article
+                progress.progress(65, text="Aplicando formatação ao artigo...")
+                source_doc = DocxDocument(str(art_path))
+                assembler = ArticleAssembler(template=template_config)
+                meta = ArticleMetadata(titulo="", autor="")
+                formatted = assembler.assemble(meta, source_doc, skip_info_page=True)
+
+                # Save
+                progress.progress(90, text="Finalizando...")
+                buf = io.BytesIO()
+                formatted.save(buf)
+                result_bytes = buf.getvalue()
+
+                progress.progress(100, text="Concluído!")
+                elapsed = time.time() - start_time
+
+                record_history("template_revista", [tmpl_article.name], "success", elapsed)
+                st.success(f"✅ Template aplicado com sucesso em {elapsed:.1f}s!")
+
+                st.download_button(
+                    "📥 Baixar Artigo Formatado (.docx)",
+                    data=result_bytes,
+                    file_name=f"formatado_{art_path.stem}.docx",
+                    mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    use_container_width=True,
+                )
+
+            except Exception as e:
+                elapsed = time.time() - start_time
+                record_history("template_revista", [tmpl_article.name], "failure", elapsed, str(e))
+                st.error(f"❌ Erro: {e}")
+                st.exception(e)
+
+    elif tmpl_article:
+        st.info("📐 Envie também o template da revista para aplicar a formatação.")
+    else:
+        st.info("📄 Envie seu artigo e o template da revista acima.")
 
 
 # ===========================================================================
@@ -875,8 +1029,8 @@ elif page == "✅ Validação":
 elif page == "⚙️ Configurações":
     st.header("⚙️ Configurações")
 
-    tab_ai, tab_template, tab_dict = st.tabs(
-        ["🤖 Provedor de IA", "📐 Template", "📖 Dicionário de Palavras Estrangeiras"]
+    tab_ai, tab_template, tab_dict, tab_history = st.tabs(
+        ["🤖 Provedor de IA", "📐 Template", "📖 Dicionário de Palavras Estrangeiras", "📜 Histórico"]
     )
 
     # --- Tab IA ---
@@ -987,6 +1141,71 @@ elif page == "⚙️ Configurações":
                 cols[i % num_cols].text(f"• {term}")
             if len(default_terms) > 60:
                 st.caption(f"... e mais {len(default_terms) - 60} termos.")
+
+    # --- Tab Histórico ---
+    with tab_history:
+        st.subheader("📜 Histórico de Execuções")
+        st.markdown("Últimas execuções do IntegraTese (mais recentes primeiro).")
+
+        try:
+            from integratese.services.history import HistoryTracker
+            tracker = HistoryTracker()
+            records = tracker.get_history(limit=20)
+
+            if records:
+                import pandas as pd
+
+                history_data = []
+                for rec in records:
+                    # Format timestamp
+                    try:
+                        dt = datetime.fromisoformat(rec.timestamp)
+                        date_str = dt.strftime("%d/%m/%Y %H:%M")
+                    except (ValueError, TypeError):
+                        date_str = rec.timestamp
+
+                    mode_labels = {
+                        "tese": "🎓 Tese",
+                        "artigo": "📝 Artigo",
+                        "template_revista": "📐 Template",
+                        "dry_run": "🔍 Preview",
+                        "preview": "🔍 Preview",
+                    }
+                    mode_label = mode_labels.get(rec.mode, rec.mode)
+
+                    result_label = "✅ Sucesso" if rec.result == "success" else "❌ Falha"
+
+                    files_str = ", ".join(rec.sources[:3]) if rec.sources else "—"
+                    if rec.sources and len(rec.sources) > 3:
+                        files_str += f" (+{len(rec.sources) - 3})"
+
+                    history_data.append({
+                        "Data": date_str,
+                        "Modo": mode_label,
+                        "Resultado": result_label,
+                        "Duração": f"{rec.duration_seconds:.1f}s",
+                        "Arquivos": files_str,
+                    })
+
+                df = pd.DataFrame(history_data)
+                st.dataframe(df, use_container_width=True, hide_index=True)
+
+                # Mostrar erros detalhados se houver falhas
+                failures = [r for r in records if r.result == "failure" and r.error_message]
+                if failures:
+                    with st.expander(f"❌ Detalhes de falhas ({len(failures)})"):
+                        for rec in failures[:5]:
+                            try:
+                                dt = datetime.fromisoformat(rec.timestamp)
+                                date_str = dt.strftime("%d/%m/%Y %H:%M")
+                            except (ValueError, TypeError):
+                                date_str = rec.timestamp
+                            st.markdown(f"**{date_str}** — `{rec.mode}`")
+                            st.code(rec.error_message, language="text")
+            else:
+                st.info("Nenhuma execução registrada ainda.")
+        except Exception as e:
+            st.warning(f"Não foi possível carregar o histórico: {e}")
 
 
 # ===========================================================================
