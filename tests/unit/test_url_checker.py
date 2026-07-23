@@ -14,6 +14,7 @@ import httpx
 import pytest
 
 from integratese.validator.url_checker import (
+    DEFAULT_RETRY_BACKOFF,
     DEFAULT_TIMEOUT,
     URL_PATTERN,
     URLCheckResult,
@@ -502,3 +503,32 @@ class TestConfiguration:
         """Retry padrão deve ser 1 (total 2 tentativas)."""
         checker = URLChecker()
         assert checker.max_retries == 1
+
+    def test_default_retry_backoff_is_2_seconds(self):
+        """Backoff padrão deve ser 2 segundos entre retries."""
+        assert DEFAULT_RETRY_BACKOFF == 2.0
+        checker = URLChecker()
+        assert checker.retry_backoff == 2.0
+
+    def test_custom_retry_backoff(self):
+        """Deve aceitar retry_backoff customizado."""
+        checker = URLChecker(retry_backoff=5.0)
+        assert checker.retry_backoff == 5.0
+
+    @patch("integratese.validator.url_checker.time.sleep")
+    @patch("integratese.validator.url_checker.httpx.Client")
+    def test_backoff_sleep_called_between_retries(
+        self, mock_client_class: MagicMock, mock_sleep: MagicMock
+    ):
+        """Deve aplicar backoff de 2s entre tentativas."""
+        mock_client = MagicMock()
+        mock_client.__enter__ = MagicMock(return_value=mock_client)
+        mock_client.__exit__ = MagicMock(return_value=False)
+        mock_client.head.side_effect = httpx.TimeoutException("Timeout")
+        mock_client_class.return_value = mock_client
+
+        checker = URLChecker(timeout=10.0, max_retries=1, retry_backoff=2.0)
+        checker.check_url("https://slow.example.com")
+
+        # Com 1 retry, sleep deve ser chamado 1 vez (entre tentativa 0 e 1)
+        mock_sleep.assert_called_once_with(2.0)

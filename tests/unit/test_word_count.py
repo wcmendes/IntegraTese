@@ -53,7 +53,7 @@ class TestCountWords:
             "Este estudo investiga a relação entre governança corporativa "
             "e desempenho financeiro em empresas brasileiras listadas na B3."
         )
-        assert count_words(text) == 16
+        assert count_words(text) == 17
 
     def test_none_like_empty(self):
         """String vazia/None deve retornar 0."""

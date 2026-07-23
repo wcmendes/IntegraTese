@@ -1,8 +1,8 @@
 """Verificador de URLs nas referências do documento.
 
 Realiza verificação HTTP HEAD para cada URL encontrada nas listas de
-referências dos artigos, com timeout de 10 segundos e retry automático.
-Trata indisponibilidade de rede de forma graceful.
+referências dos artigos, com timeout de 10 segundos, 1 retry com backoff
+de 2 segundos. Trata indisponibilidade de rede de forma graceful.
 
 Requisitos: 41.1, 41.2, 41.3, 41.4
 """
@@ -10,6 +10,7 @@ Requisitos: 41.1, 41.2, 41.3, 41.4
 from __future__ import annotations
 
 import re
+import time
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -26,6 +27,7 @@ URL_PATTERN = re.compile(
 # Configurações padrão
 DEFAULT_TIMEOUT = 10.0  # segundos
 DEFAULT_MAX_RETRIES = 1
+DEFAULT_RETRY_BACKOFF = 2.0  # segundos entre retries
 DEFAULT_USER_AGENT = "IntegraTese-URLChecker/1.0"
 
 
@@ -64,10 +66,12 @@ class URLChecker:
         self,
         timeout: float = DEFAULT_TIMEOUT,
         max_retries: int = DEFAULT_MAX_RETRIES,
+        retry_backoff: float = DEFAULT_RETRY_BACKOFF,
         user_agent: str = DEFAULT_USER_AGENT,
     ) -> None:
         self.timeout = timeout
         self.max_retries = max_retries
+        self.retry_backoff = retry_backoff
         self.user_agent = user_agent
 
     def extract_urls(self, text: str) -> list[str]:
@@ -93,8 +97,9 @@ class URLChecker:
     def check_url(self, url: str) -> URLCheckResult:
         """Verifica acessibilidade de uma URL via HTTP HEAD.
 
-        Realiza até max_retries tentativas com timeout configurado.
-        Se HEAD falhar, tenta GET como fallback (alguns servidores bloqueiam HEAD).
+        Realiza até max_retries tentativas com timeout configurado e
+        backoff entre retries. Se HEAD falhar, tenta GET como fallback
+        (alguns servidores bloqueiam HEAD).
 
         Args:
             url: URL a ser verificada.
@@ -124,6 +129,7 @@ class URLChecker:
 
             except httpx.TimeoutException:
                 if attempt < self.max_retries:
+                    time.sleep(self.retry_backoff)
                     continue
                 result.error_message = (
                     f"Timeout após {self.timeout}s ({self.max_retries + 1} tentativas)"
@@ -133,6 +139,7 @@ class URLChecker:
 
             except httpx.ConnectError as e:
                 if attempt < self.max_retries:
+                    time.sleep(self.retry_backoff)
                     continue
                 result.error_message = f"Erro de conexão: {e}"
                 result.accessible = False
@@ -140,6 +147,7 @@ class URLChecker:
 
             except httpx.HTTPError as e:
                 if attempt < self.max_retries:
+                    time.sleep(self.retry_backoff)
                     continue
                 result.error_message = f"Erro HTTP: {e}"
                 result.accessible = False
