@@ -1,0 +1,120 @@
+# =============================================================================
+# IntegraTese - Template de Metadados da Tese
+# =============================================================================
+# Preencha os campos abaixo com as informações da sua tese.
+# Campos marcados com (obrigatório) devem ser preenchidos.
+# Campos marcados com (opcional) podem ser removidos ou deixados em branco.
+#
+# Formatos aceitos: YAML (.yaml, .yml) ou JSON (.json)
+# =============================================================================
+
+# --- Dados do Autor e Trabalho (obrigatório) ---
+
+# Nome completo do autor
+autor: "Nome Completo do Autor"
+
+# Título da tese (obrigatório)
+titulo: "Título da Tese de Doutorado"
+
+# Subtítulo da tese (opcional)
+subtitulo: null
+
+# Nome completo do orientador (obrigatório)
+orientador: "Prof. Dr. Nome do Orientador"
+
+# Programa de pós-graduação (obrigatório)
+programa: "Programa de Pós-Graduação em Administração"
+
+# Unidade FUCAPE (obrigatório)
+unidade: "FUCAPE Business School"
+
+# Cidade (obrigatório)
+cidade: "Vitória"
+
+# Ano de defesa (obrigatório)
+ano: 2025
+
+# --- Banca Examinadora ---
+# Lista de membros da banca com nome, titulação e instituição
+banca:
+  - nome: "Prof. Dr. Membro Um"
+    titulacao: "Doutor em Administração"
+    instituicao: "FUCAPE Business School"
+  - nome: "Prof. Dr. Membro Dois"
+    titulacao: "Doutor em Contabilidade"
+    instituicao: "Universidade Federal do Espírito Santo"
+  - nome: "Prof. Dr. Membro Três"
+    titulacao: "Doutor em Economia"
+    instituicao: "Universidade de São Paulo"
+
+# --- Resumo e Abstract (obrigatório) ---
+
+# Resumo geral da tese em português (150-500 palavras)
+resumo: |
+  Insira aqui o resumo geral da tese em português.
+  O resumo deve conter entre 150 e 500 palavras.
+
+# Palavras-chave do resumo (3-5 termos)
+palavras_chave:
+  - "Palavra-chave 1"
+  - "Palavra-chave 2"
+  - "Palavra-chave 3"
+
+# Abstract em inglês (150-500 palavras)
+abstract: |
+  Insert here the general abstract in English.
+  The abstract should contain between 150 and 500 words.
+
+# Keywords (3-5 terms)
+keywords:
+  - "Keyword 1"
+  - "Keyword 2"
+  - "Keyword 3"
+
+# --- Configurações Opcionais ---
+
+# Perfil do documento: "defesa" (padrão) ou "qualificacao"
+# - defesa: exige todos os elementos obrigatórios e banca com mínimo 2 membros
+# - qualificacao: permite elementos opcionais (resumo, abstract, intro, conclusão)
+perfil: "defesa"
+
+# Número de artigos na tese (padrão: 3)
+num_artigos: 3
+
+# Ordem de apresentação dos artigos (opcional)
+# Se não informado, usa a ordem natural (1, 2, 3)
+# Exemplo: [2, 1, 3] apresenta o artigo 2 primeiro
+ordem_artigos: null
+
+# Caminho para template .docx customizado (opcional)
+# Se não informado, usa o template padrão FUCAPE
+template_customizado: null
+
+# --- Idiomas Adicionais (opcional) ---
+# Resumos em idiomas além de português e inglês
+# idiomas_adicionais:
+#   - idioma: "es"
+#     resumo: "Resumen en español..."
+#     palavras_chave: ["Palabra 1", "Palabra 2"]
+
+# --- Termos Estrangeiros Adicionais (opcional) ---
+# Palavras que devem receber formatação itálica no texto
+# termos_estrangeiros_adicionais:
+#   - "benchmarking"
+#   - "compliance"
+
+# --- Assistente de IA (opcional) ---
+# Provider de IA para detecção de estrutura e classificação
+# Opções: "gemini" ou "groq"
+# ai_provider: "gemini"
+# ai_api_key: "SUA_API_KEY"  # Ou defina via variável de ambiente
+
+# --- Mapeamento Direto (modo batch, opcional) ---
+# Associação direta de arquivos às seções da tese
+# Útil para execução automatizada sem interação
+# mapeamento:
+#   introducao: "caminho/para/introducao.docx"
+#   artigo_1: "caminho/para/artigo1.docx"
+#   artigo_2: "caminho/para/artigo2.docx"
+#   artigo_3: "caminho/para/artigo3.docx"
+#   conclusao: "caminho/para/conclusao.docx"

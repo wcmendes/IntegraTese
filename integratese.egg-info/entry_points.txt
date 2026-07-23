@@ -1,0 +1,2 @@
+[console_scripts]
+integratese = integratese.cli.app:cli
