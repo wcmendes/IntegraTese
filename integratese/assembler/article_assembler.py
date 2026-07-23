@@ -132,8 +132,12 @@ class ArticleAssembler:
     ) -> Document:
         """Monta o documento do artigo isolado completo.
 
-        Cria um novo documento com página de informações e, se fornecido,
-        insere o conteúdo do documento fonte com formatação aplicada.
+        Quando skip_info_page=True e source_doc fornecido, trabalha IN-PLACE
+        sobre uma cópia do documento fonte, preservando imagens, numeração,
+        campos Zotero e conteúdo complexo. Apenas aplica formatação FUCAPE.
+
+        Quando skip_info_page=False, cria documento com página de informações
+        seguida do conteúdo transferido do documento fonte.
 
         Args:
             article_metadata: Metadados do artigo (título, autor, resumo, etc.).
@@ -144,17 +148,178 @@ class ArticleAssembler:
         Returns:
             Documento Word formatado pronto para salvar.
         """
-        doc = Document()
-        self._apply_page_setup(doc)
+        if skip_info_page and source_doc is not None:
+            # Abordagem IN-PLACE: trabalha sobre cópia do documento fonte,
+            # preservando imagens, numeração, campos Zotero e formatação complexa.
+            from io import BytesIO
 
-        if not skip_info_page:
-            self._build_info_page(doc, article_metadata)
+            buf = BytesIO()
+            source_doc.save(buf)
+            buf.seek(0)
+            doc_copy = Document(buf)
+            doc_copy = self._format_in_place(doc_copy)
+            logger.info("Artigo isolado formatado in-place: '%s'", article_metadata.titulo[:60])
+            return doc_copy
+        else:
+            # Abordagem original: cria novo documento com info page + transfere conteúdo
+            doc = Document()
+            self._apply_page_setup(doc)
 
-        if source_doc is not None:
-            self._insert_article_content(doc, source_doc)
+            if not skip_info_page:
+                self._build_info_page(doc, article_metadata)
 
-        logger.info("Artigo isolado montado: '%s'", article_metadata.titulo[:60])
+            if source_doc is not None:
+                self._insert_article_content(doc, source_doc)
+
+            logger.info("Artigo isolado montado: '%s'", article_metadata.titulo[:60])
+            return doc
+
+    # ------------------------------------------------------------------
+    # Formatação IN-PLACE (preserva imagens, numeração, Zotero fields)
+    # ------------------------------------------------------------------
+
+    def _format_in_place(self, doc: Document) -> Document:
+        """Aplica formatação FUCAPE ao documento existente sem recriar conteúdo.
+
+        Preserva: imagens, numeração de headings, campos Zotero, elementos
+        complexos de XML. Apenas altera propriedades de formatação.
+
+        Args:
+            doc: Documento python-docx (cópia do fonte).
+
+        Returns:
+            O mesmo documento com formatação aplicada.
+        """
+        # 1. Configurar margens
+        for section in doc.sections:
+            section.page_width = Cm(21.0)
+            section.page_height = Cm(29.7)
+            section.orientation = WD_ORIENT.PORTRAIT
+            section.top_margin = Cm(self.template.margin_top)
+            section.bottom_margin = Cm(self.template.margin_bottom)
+            section.left_margin = Cm(self.template.margin_left)
+            section.right_margin = Cm(self.template.margin_right)
+
+        # 2. Formatar parágrafos com tracking de seção resumo/abstract
+        in_abstract_section = False
+        for paragraph in doc.paragraphs:
+            style_name = paragraph.style.name if paragraph.style else ""
+            text = paragraph.text.strip()
+
+            # Detectar seções de resumo/abstract (próximos parágrafos sem recuo)
+            if style_name.startswith("Heading"):
+                text_upper = text.upper()
+                if text_upper in ("RESUMO", "ABSTRACT"):
+                    in_abstract_section = True
+                else:
+                    in_abstract_section = False
+                self._format_heading_in_place(paragraph, style_name)
+            else:
+                self._format_body_in_place(paragraph, in_abstract_section)
+                # Sair da seção abstract ao encontrar palavras-chave
+                text_lower = text.lower()
+                if text_lower.startswith("keywords:"):
+                    in_abstract_section = False
+
+        # 3. Formatar tabelas
+        for table in doc.tables:
+            self._format_table_in_place(table)
+
         return doc
+
+    def _format_heading_in_place(self, paragraph: Paragraph, style_name: str) -> None:
+        """Aplica formatação de heading SEM alterar texto/numeração.
+
+        Preserva o texto original incluindo numeração (ex: "1 INTRODUÇÃO").
+        Apenas aplica formatação de fonte, espaçamento e alinhamento.
+
+        Args:
+            paragraph: Parágrafo com estilo de heading.
+            style_name: Nome do estilo (ex: 'Heading 1', 'Heading 2').
+        """
+        level = 1
+        if "2" in style_name:
+            level = 2
+        elif "3" in style_name:
+            level = 3
+        elif "4" in style_name:
+            level = 4
+
+        # Configurar formato do parágrafo
+        pf = paragraph.paragraph_format
+        pf.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        pf.space_before = Pt(self.template.heading_spacing_before)
+        pf.space_after = Pt(self.template.heading_spacing_after)
+        pf.line_spacing = self.template.heading_line_spacing
+        pf.first_line_indent = Cm(0)  # Sem recuo para headings
+
+        # Negrito conforme nível (Apêndice K FUCAPE):
+        # Nível 1 e 2: negrito; Nível 3: negrito; Nível 4: sem negrito
+        is_bold = level <= 3
+
+        # Aplicar fonte a todos os runs SEM alterar texto
+        for run in paragraph.runs:
+            run.font.name = self.template.heading_font
+            run.font.size = Pt(self.template.heading_size)
+            run.bold = is_bold
+
+    def _format_body_in_place(
+        self, paragraph: Paragraph, in_abstract_section: bool = False
+    ) -> None:
+        """Aplica formatação de corpo de texto SEM alterar conteúdo.
+
+        Preserva: imagens (w:drawing), campos Zotero (w:fldChar),
+        runs com italic (palavras estrangeiras), todo conteúdo XML.
+
+        Args:
+            paragraph: Parágrafo de corpo de texto.
+            in_abstract_section: Se True, não aplica recuo (seção resumo/abstract).
+        """
+        text = paragraph.text.strip().lower()
+
+        # Configurar formato do parágrafo
+        pf = paragraph.paragraph_format
+        pf.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+        pf.space_before = Pt(self.template.body_spacing_before)
+        pf.space_after = Pt(self.template.body_spacing_after)
+        pf.line_spacing = self.template.body_line_spacing
+
+        # Determinar recuo: sem recuo para resumo/abstract e palavras-chave
+        no_indent = (
+            in_abstract_section
+            or text.startswith("palavras-chave:")
+            or text.startswith("palavras chave:")
+            or text.startswith("keywords:")
+        )
+        if no_indent:
+            pf.first_line_indent = Cm(0)
+        else:
+            pf.first_line_indent = Cm(self.template.body_paragraph_indent)
+
+        # Aplicar fonte a todos os runs SEM alterar texto ou italic
+        for run in paragraph.runs:
+            run.font.name = self.template.body_font
+            run.font.size = Pt(self.template.body_size)
+            # Preservar italic (palavras estrangeiras etc.)
+            # Não resetar run.bold — preserve se havia algum negrito intencional
+            # (exceto em corpo normal onde não deveria haver)
+
+    def _format_table_in_place(self, table: Table) -> None:
+        """Aplica formatação de tabela: Times New Roman 10, sem bordas laterais, header bold.
+
+        Args:
+            table: Tabela python-docx.
+        """
+        # Aplicar formatação de conteúdo (fonte Arial/Times 10, espaçamento)
+        self._table_formatter.format_content(table)
+        # Remover bordas laterais
+        self._table_formatter.remove_lateral_borders(table)
+        # Negrito na primeira linha (cabeçalho)
+        if table.rows:
+            for cell in table.rows[0].cells:
+                for para in cell.paragraphs:
+                    for run in para.runs:
+                        run.bold = True
 
     @staticmethod
     def extract_metadata_from_doc(source_doc: Document) -> ArticleMetadata:
