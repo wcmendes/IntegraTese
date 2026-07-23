@@ -1068,14 +1068,16 @@ class ThesisAssembler:
     # ------------------------------------------------------------------
 
     def _insert_paragraphs(
-        self, doc: Document, paragraphs: list[Paragraph]
+        self, doc: Document, paragraphs: list[Paragraph],
+        source_doc: Optional[Document] = None,
     ) -> None:
         """Insere uma lista de parágrafos do modelo interno no documento Word.
 
         Transfere texto e formatação básica (negrito, itálico, fonte) de cada
         run para o documento destino. Quando o parágrafo contém elementos
         complexos (imagens w:drawing/w:pict ou campos Zotero w:fldChar),
-        usa deep copy do XML para preservá-los intactos.
+        usa deep copy do XML para preservá-los intactos, and transfers image
+        relationships to the target document.
         """
         for para in paragraphs:
             # Se o parágrafo tem XML element com drawings/pictures/fields,
@@ -1089,6 +1091,9 @@ class ThesisAssembler:
                 )
                 if has_complex_content:
                     new_elem = copy.deepcopy(para._element)
+                    # Transfer image relationships if source document is available
+                    if source_doc is not None:
+                        self._transfer_image_relationships(new_elem, source_doc, doc)
                     doc.element.body.append(new_elem)
                     continue
 
@@ -1113,6 +1118,61 @@ class ThesisAssembler:
                 run = p.add_run(para.text)
                 run.font.name = self.config.body_font
                 run.font.size = Pt(self.config.body_size)
+
+    def _transfer_image_relationships(
+        self, element, source_doc: Document, target_doc: Document
+    ) -> None:
+        """Transfer image relationships from source to target document.
+
+        Finds all embedded image references (a:blip r:embed and v:imagedata r:id)
+        in the element XML, copies the image parts from the source document to the
+        target document, and updates the relationship IDs in the element.
+
+        Args:
+            element: The deep-copied XML element containing image references.
+            source_doc: Source document that owns the original image relationships.
+            target_doc: Target document where images should be added.
+        """
+        # Handle DrawingML images (a:blip with r:embed)
+        blip_tag = qn('a:blip')
+        embed_attr = qn('r:embed')
+        for blip in element.iter(blip_tag):
+            embed_id = blip.get(embed_attr)
+            if embed_id:
+                try:
+                    source_rel = source_doc.part.rels[embed_id]
+                    image_part = source_rel.target_part
+                    new_rel_id = target_doc.part.relate_to(image_part, source_rel.reltype)
+                    blip.set(embed_attr, new_rel_id)
+                except (KeyError, AttributeError):
+                    pass
+
+        # Handle VML images (v:imagedata with r:id)
+        vml_ns = '{urn:schemas-microsoft-com:vml}'
+        rid_attr = qn('r:id')
+        for imagedata in element.iter(f'{vml_ns}imagedata'):
+            rid = imagedata.get(rid_attr)
+            if rid:
+                try:
+                    source_rel = source_doc.part.rels[rid]
+                    image_part = source_rel.target_part
+                    new_rel_id = target_doc.part.relate_to(image_part, source_rel.reltype)
+                    imagedata.set(rid_attr, new_rel_id)
+                except (KeyError, AttributeError):
+                    pass
+
+        # Handle r:link attributes (linked images, less common)
+        link_attr = qn('r:link')
+        for blip in element.iter(blip_tag):
+            link_id = blip.get(link_attr)
+            if link_id:
+                try:
+                    source_rel = source_doc.part.rels[link_id]
+                    image_part = source_rel.target_part
+                    new_rel_id = target_doc.part.relate_to(image_part, source_rel.reltype)
+                    blip.set(link_attr, new_rel_id)
+                except (KeyError, AttributeError):
+                    pass
 
     def _get_ordered_articles(
         self,

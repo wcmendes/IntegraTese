@@ -337,9 +337,9 @@ class ArticleAssembler:
 
         for element in self._iter_body_elements(source_doc):
             if isinstance(element, Paragraph):
-                self._transfer_paragraph(doc, element, counters)
+                self._transfer_paragraph(doc, element, counters, source_doc)
             elif isinstance(element, Table):
-                self._transfer_table(doc, element, counters)
+                self._transfer_table(doc, element, counters, source_doc)
 
     def _iter_body_elements(self, doc: Document):
         """Itera sobre elementos do body do documento na ordem do XML.
@@ -357,7 +357,8 @@ class ArticleAssembler:
                 yield Table(child, doc)
 
     def _transfer_paragraph(
-        self, doc: Document, source_para: Paragraph, counters: "ElementCounters"
+        self, doc: Document, source_para: Paragraph, counters: "ElementCounters",
+        source_doc: Optional[Document] = None,
     ) -> None:
         """Transfere um parágrafo do fonte para o documento final com formatação.
 
@@ -368,6 +369,7 @@ class ArticleAssembler:
             doc: Documento final.
             source_para: Parágrafo do documento fonte.
             counters: Contadores de elementos gráficos.
+            source_doc: Documento fonte (necessário para transferência de imagens).
         """
         text = source_para.text.strip()
 
@@ -428,7 +430,7 @@ class ArticleAssembler:
             return
 
         # Parágrafo normal — aplicar formatação de artigo isolado
-        self._add_body_paragraph(doc, source_para)
+        self._add_body_paragraph(doc, source_para, source_doc)
 
     def _transfer_heading(
         self, doc: Document, source_para: Paragraph, style_name: str
@@ -463,10 +465,11 @@ class ArticleAssembler:
             formatted_text = text.upper()
             bold = False
         elif level == 3:
-            formatted_text = text.capitalize() if text else text
+            # Preserve original case — author should have correct sentence case
+            formatted_text = text
             bold = True
         else:  # level 4
-            formatted_text = text.capitalize() if text else text
+            formatted_text = text
             bold = False
 
         run = para.add_run(formatted_text)
@@ -474,26 +477,27 @@ class ArticleAssembler:
         run.font.name = self.template.heading_font
         run.font.size = Pt(self.template.heading_size)
 
-    def _add_body_paragraph(self, doc: Document, source_para: Paragraph) -> None:
+    def _add_body_paragraph(
+        self, doc: Document, source_para: Paragraph,
+        source_doc: Optional[Document] = None,
+    ) -> None:
         """Adiciona um parágrafo de corpo de texto com formatação de artigo isolado.
 
         Transfere o texto e aplica: Arial 12, espaçamento simples, sem espaço
         entre parágrafos, recuo 1.25cm.
 
         Se o parágrafo contém imagens (w:drawing, w:pict) ou campos Zotero
-        (w:fldChar), usa deep copy do XML para preservar esses elementos.
+        (w:fldChar), usa deep copy do XML para preservar esses elementos,
+        and transfers image relationships to the target document.
 
         Args:
             doc: Documento final.
             source_para: Parágrafo fonte.
+            source_doc: Documento fonte (necessário para transferência de imagens).
         """
-        text = source_para.text
-        if not text.strip():
-            # Preservar parágrafos vazios (pode ser intencional)
-            doc.add_paragraph()
-            return
-
-        # Check for complex content (images or Zotero fields)
+        # Check for complex content FIRST (images or Zotero fields)
+        # This must happen BEFORE the empty text check because image paragraphs
+        # have empty text but contain <w:drawing> elements
         source_xml = source_para._element.xml
         has_complex_content = (
             'w:drawing' in source_xml
@@ -504,6 +508,35 @@ class ArticleAssembler:
         if has_complex_content:
             # Deep copy the entire paragraph XML to preserve images and fields
             new_elem = copy.deepcopy(source_para._element)
+
+            # Transfer image relationships from source to target document
+            if source_doc is not None:
+                self._transfer_image_relationships(new_elem, source_doc, doc)
+
+            doc.element.body.append(new_elem)
+            # Apply formatting to the copied paragraph
+            new_para = Paragraph(new_elem, doc)
+            new_para.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+            new_para.paragraph_format.space_before = Pt(self.template.body_spacing_before)
+            new_para.paragraph_format.space_after = Pt(self.template.body_spacing_after)
+            new_para.paragraph_format.line_spacing = self.template.body_line_spacing
+            new_para.paragraph_format.first_line_indent = Cm(self.template.body_paragraph_indent)
+            return
+
+        text = source_para.text
+        if not text.strip():
+            # Preservar parágrafos vazios (pode ser intencional)
+            doc.add_paragraph()
+            return
+
+        if has_complex_content:
+            # Deep copy the entire paragraph XML to preserve images and fields
+            new_elem = copy.deepcopy(source_para._element)
+
+            # Transfer image relationships from source to target document
+            if source_doc is not None:
+                self._transfer_image_relationships(new_elem, source_doc, doc)
+
             doc.element.body.append(new_elem)
             # Apply formatting to the copied paragraph
             new_para = Paragraph(new_elem, doc)
@@ -535,18 +568,78 @@ class ArticleAssembler:
             run.font.name = self.template.body_font
             run.font.size = Pt(self.template.body_size)
 
+    def _transfer_image_relationships(
+        self, element, source_doc: Document, target_doc: Document
+    ) -> None:
+        """Transfer image relationships from source to target document.
+
+        Finds all embedded image references (a:blip r:embed and v:imagedata r:id)
+        in the element XML, copies the image parts from the source document to the
+        target document, and updates the relationship IDs in the element.
+
+        Args:
+            element: The deep-copied XML element containing image references.
+            source_doc: Source document that owns the original image relationships.
+            target_doc: Target document where images should be added.
+        """
+        # Handle DrawingML images (a:blip with r:embed)
+        blip_tag = qn('a:blip')
+        embed_attr = qn('r:embed')
+        for blip in element.iter(blip_tag):
+            embed_id = blip.get(embed_attr)
+            if embed_id:
+                try:
+                    source_rel = source_doc.part.rels[embed_id]
+                    image_part = source_rel.target_part
+                    # Add image to target document and get new relationship ID
+                    new_rel_id = target_doc.part.relate_to(image_part, source_rel.reltype)
+                    # Update the reference in the copied element
+                    blip.set(embed_attr, new_rel_id)
+                except (KeyError, AttributeError):
+                    pass
+
+        # Handle VML images (v:imagedata with r:id)
+        vml_ns = '{urn:schemas-microsoft-com:vml}'
+        rid_attr = qn('r:id')
+        for imagedata in element.iter(f'{vml_ns}imagedata'):
+            rid = imagedata.get(rid_attr)
+            if rid:
+                try:
+                    source_rel = source_doc.part.rels[rid]
+                    image_part = source_rel.target_part
+                    new_rel_id = target_doc.part.relate_to(image_part, source_rel.reltype)
+                    imagedata.set(rid_attr, new_rel_id)
+                except (KeyError, AttributeError):
+                    pass
+
+        # Handle r:link attributes (linked images, less common)
+        link_attr = qn('r:link')
+        for blip in element.iter(blip_tag):
+            link_id = blip.get(link_attr)
+            if link_id:
+                try:
+                    source_rel = source_doc.part.rels[link_id]
+                    image_part = source_rel.target_part
+                    new_rel_id = target_doc.part.relate_to(image_part, source_rel.reltype)
+                    blip.set(link_attr, new_rel_id)
+                except (KeyError, AttributeError):
+                    pass
+
     def _transfer_table(
-        self, doc: Document, source_table: Table, counters: "ElementCounters"
+        self, doc: Document, source_table: Table, counters: "ElementCounters",
+        source_doc: Optional[Document] = None,
     ) -> None:
         """Transfere uma tabela do documento fonte com formatação FUCAPE.
 
         Cria uma nova tabela no documento final, copia o conteúdo das células,
-        aplica formatação Arial 10 e remove bordas laterais.
+        aplica formatação Arial 10, remove bordas laterais, e aplica negrito
+        na primeira linha (cabeçalho).
 
         Args:
             doc: Documento final.
             source_table: Tabela do documento fonte.
             counters: Contadores de elementos gráficos.
+            source_doc: Documento fonte (para referência futura).
         """
         rows = len(source_table.rows)
         cols = len(source_table.columns)
@@ -566,6 +659,13 @@ class ArticleAssembler:
         # Aplicar formatação FUCAPE
         self._table_formatter.format_content(new_table)
         self._table_formatter.remove_lateral_borders(new_table)
+
+        # Negrito na primeira linha (cabeçalho)
+        if rows > 0:
+            for cell in new_table.rows[0].cells:
+                for paragraph in cell.paragraphs:
+                    for run in paragraph.runs:
+                        run.bold = True
 
 
 @dataclass
