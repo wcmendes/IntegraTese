@@ -128,6 +128,7 @@ class ArticleAssembler:
         self,
         article_metadata: ArticleMetadata,
         source_doc: Optional[Document] = None,
+        skip_info_page: bool = False,
     ) -> Document:
         """Monta o documento do artigo isolado completo.
 
@@ -137,19 +138,105 @@ class ArticleAssembler:
         Args:
             article_metadata: Metadados do artigo (título, autor, resumo, etc.).
             source_doc: Documento fonte com o texto do artigo (opcional).
+            skip_info_page: Se True, pula a página de informações e aplica
+                apenas a formatação ao conteúdo do documento fonte.
 
         Returns:
             Documento Word formatado pronto para salvar.
         """
         doc = Document()
         self._apply_page_setup(doc)
-        self._build_info_page(doc, article_metadata)
+
+        if not skip_info_page:
+            self._build_info_page(doc, article_metadata)
 
         if source_doc is not None:
             self._insert_article_content(doc, source_doc)
 
         logger.info("Artigo isolado montado: '%s'", article_metadata.titulo[:60])
         return doc
+
+    @staticmethod
+    def extract_metadata_from_doc(source_doc: Document) -> ArticleMetadata:
+        """Extrai metadados automaticamente de um documento fonte.
+
+        Tenta detectar título (primeiro Heading 1 ou texto em negrito),
+        resumo (texto após "RESUMO"), abstract (texto após "ABSTRACT"),
+        palavras-chave e keywords a partir do conteúdo do documento.
+
+        Args:
+            source_doc: Documento Word fonte.
+
+        Returns:
+            ArticleMetadata com campos preenchidos a partir do documento.
+        """
+        titulo = ""
+        resumo = ""
+        abstract = ""
+        palavras_chave: list[str] = []
+        keywords: list[str] = []
+        autor = ""
+
+        collecting = None  # "resumo", "abstract", None
+
+        for para in source_doc.paragraphs:
+            text = para.text.strip()
+            style = para.style.name if para.style else ""
+
+            # Detectar título (primeiro Heading 1)
+            if not titulo and style.startswith("Heading 1"):
+                titulo = text
+                collecting = None
+                continue
+
+            # Detectar RESUMO
+            if text.upper() == "RESUMO":
+                collecting = "resumo"
+                continue
+
+            # Detectar ABSTRACT
+            if text.upper() == "ABSTRACT":
+                collecting = "abstract"
+                continue
+
+            # Detectar palavras-chave
+            if text.lower().startswith("palavras-chave:") or text.lower().startswith("palavras chave:"):
+                kw_text = text.split(":", 1)[1].strip().rstrip(".")
+                palavras_chave = [k.strip() for k in kw_text.split(";") if k.strip()]
+                collecting = None
+                continue
+
+            # Detectar keywords
+            if text.lower().startswith("keywords:"):
+                kw_text = text.split(":", 1)[1].strip().rstrip(".")
+                keywords = [k.strip() for k in kw_text.split(";") if k.strip()]
+                collecting = None
+                continue
+
+            # Coletar texto de resumo/abstract
+            if collecting == "resumo" and text:
+                if resumo:
+                    resumo += " " + text
+                else:
+                    resumo = text
+            elif collecting == "abstract" and text:
+                if abstract:
+                    abstract += " " + text
+                else:
+                    abstract = text
+
+            # Se encontrou outro heading, parar de coletar
+            if style.startswith("Heading") and collecting:
+                collecting = None
+
+        return ArticleMetadata(
+            titulo=titulo or "Artigo",
+            autor=autor,
+            resumo=resumo,
+            palavras_chave=palavras_chave,
+            abstract=abstract,
+            keywords=keywords,
+        )
 
     def _apply_page_setup(self, doc: Document) -> None:
         """Aplica configuração de página (margens, tamanho A4).
@@ -284,6 +371,9 @@ class ArticleAssembler:
     def _add_abstract_text(self, doc: Document, text: str) -> Paragraph:
         """Adiciona o texto do resumo/abstract formatado.
 
+        Conforme manual FUCAPE: parágrafo único sem recuo de primeira linha,
+        espaçamento 1,5 entre linhas, justificado, Arial 12.
+
         Args:
             doc: Documento python-docx.
             text: Texto do resumo ou abstract.
@@ -295,8 +385,8 @@ class ArticleAssembler:
         para.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
         para.paragraph_format.space_before = Pt(0)
         para.paragraph_format.space_after = Pt(0)
-        para.paragraph_format.line_spacing = 1.0
-        para.paragraph_format.first_line_indent = Cm(self.template.body_paragraph_indent)
+        para.paragraph_format.line_spacing = 1.5
+        para.paragraph_format.first_line_indent = Cm(0)
         run = para.add_run(text)
         run.font.name = "Arial"
         run.font.size = Pt(12)
@@ -304,6 +394,8 @@ class ArticleAssembler:
 
     def _add_keywords_line(self, doc: Document, text: str) -> Paragraph:
         """Adiciona linha de palavras-chave/keywords formatada.
+
+        Sem recuo de primeira linha, conforme manual FUCAPE.
 
         Args:
             doc: Documento python-docx.
@@ -316,7 +408,8 @@ class ArticleAssembler:
         para.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
         para.paragraph_format.space_before = Pt(6)
         para.paragraph_format.space_after = Pt(0)
-        para.paragraph_format.line_spacing = 1.0
+        para.paragraph_format.line_spacing = 1.5
+        para.paragraph_format.first_line_indent = Cm(0)
         run = para.add_run(text)
         run.font.name = "Arial"
         run.font.size = Pt(12)

@@ -583,90 +583,81 @@ if page == "🎓 Modo Tese":
 
 elif page == "📝 Modo Artigo":
     st.header("📝 Modo Artigo")
-    st.markdown("Formate um artigo individual no padrão FUCAPE.")
+    st.markdown("Formate um artigo individual no padrão FUCAPE. O sistema detecta automaticamente título, resumo e palavras-chave do seu documento.")
 
-    tab_art_upload, tab_art_meta, tab_art_gerar = st.tabs(
-        ["📂 Upload", "📋 Metadados", "🚀 Formatar"]
+    art_file = st.file_uploader(
+        "Envie seu artigo .docx",
+        type=["docx"],
+        accept_multiple_files=False,
+        key="article_uploader",
     )
 
-    with tab_art_upload:
-        art_file = st.file_uploader(
-            "Envie seu artigo .docx",
-            type=["docx"],
-            accept_multiple_files=False,
-            key="article_uploader",
+    if art_file:
+        st.success(f"✓ Arquivo carregado: `{art_file.name}`")
+
+        skip_capa = st.checkbox(
+            "Apenas formatar (sem gerar página de informações/capa)",
+            value=True,
+            help="Se marcado, aplica formatação FUCAPE ao conteúdo sem adicionar uma capa com metadados",
         )
-        if art_file:
-            st.success(f"✓ Arquivo carregado: `{art_file.name}`")
 
-    with tab_art_meta:
-        st.subheader("Metadados do Artigo")
-        col1, col2 = st.columns(2)
-        with col1:
-            art_titulo = st.text_input("Título do Artigo *", key="art_titulo")
-            art_autor = st.text_input("Autor *", key="art_autor")
-            art_titulacao = st.text_input("Titulação", key="art_titulacao", placeholder="Doutorando(a)")
-        with col2:
-            art_vinculo = st.text_input("Vínculo Institucional", key="art_vinculo", placeholder="FUCAPE")
-            art_email = st.text_input("E-mail", key="art_email")
-            art_orcid = st.text_input("ORCID", key="art_orcid")
+        with st.expander("📋 Metadados (opcional — detectados automaticamente do documento)", expanded=False):
+            st.info("Se deixar em branco, o sistema tentará extrair do documento automaticamente.")
+            col1, col2 = st.columns(2)
+            with col1:
+                art_titulo = st.text_input("Título do Artigo", key="art_titulo")
+                art_autor = st.text_input("Autor", key="art_autor")
+            with col2:
+                art_vinculo = st.text_input("Vínculo Institucional", key="art_vinculo", placeholder="FUCAPE")
+                art_email = st.text_input("E-mail", key="art_email")
 
-        art_resumo = st.text_area("Resumo", height=100, key="art_resumo")
-        art_palavras = st.text_input("Palavras-chave", key="art_palavras", placeholder="Separadas por vírgula")
-        art_abstract = st.text_area("Abstract", height=100, key="art_abstract")
-        art_keywords = st.text_input("Keywords", key="art_keywords", placeholder="Separated by comma")
-
-    with tab_art_gerar:
         if st.button("📝 Formatar Artigo", type="primary", use_container_width=True):
-            if not art_file:
-                st.error("❌ Envie um arquivo .docx na aba 'Upload'.")
-            elif not art_titulo or not art_autor:
-                st.error("❌ Preencha ao menos Título e Autor na aba 'Metadados'.")
-            else:
-                start_time = time.time()
-                progress = st.progress(0, text="Processando artigo...")
+            start_time = time.time()
+            progress = st.progress(0, text="Processando artigo...")
 
-                try:
-                    from integratese.assembler.article_assembler import ArticleAssembler, ArticleMetadata
-                    from docx import Document as DocxDocument
+            try:
+                from integratese.assembler.article_assembler import ArticleAssembler, ArticleMetadata
+                from docx import Document as DocxDocument
 
-                    # Salvar arquivo
-                    progress.progress(20, text="Carregando documento...")
-                    tmp_dir = Path(tempfile.mkdtemp(prefix="integratese_art_"))
-                    art_path = tmp_dir / art_file.name
-                    art_path.write_bytes(art_file.getvalue())
+                # Salvar arquivo
+                progress.progress(20, text="Carregando documento...")
+                tmp_dir = Path(tempfile.mkdtemp(prefix="integratese_art_"))
+                art_path = tmp_dir / art_file.name
+                art_path.write_bytes(art_file.getvalue())
 
-                    # Abrir documento fonte
-                    source_doc = DocxDocument(str(art_path))
+                # Abrir documento fonte
+                source_doc = DocxDocument(str(art_path))
 
-                    # Construir metadados do artigo
-                    progress.progress(40, text="Preparando metadados...")
+                # Extrair metadados automaticamente se não fornecidos
+                progress.progress(40, text="Detectando metadados...")
+                assembler = ArticleAssembler()
+
+                if not art_titulo:
+                    auto_meta = assembler.extract_metadata_from_doc(source_doc)
+                    art_meta = auto_meta
+                    if art_autor:
+                        art_meta.autor = art_autor
+                    st.info(f"Título detectado: **{art_meta.titulo}**")
+                else:
                     art_meta = ArticleMetadata(
                         titulo=art_titulo,
-                        autor=art_autor,
-                        titulacao=art_titulacao,
-                        vinculo_institucional=art_vinculo,
-                        email=art_email,
-                        orcid=art_orcid,
-                        resumo=art_resumo,
-                        palavras_chave=[p.strip() for p in art_palavras.split(",") if p.strip()] if art_palavras else [],
-                        abstract=art_abstract,
-                        keywords=[k.strip() for k in art_keywords.split(",") if k.strip()] if art_keywords else [],
+                        autor=art_autor or "",
+                        vinculo_institucional=art_vinculo or "",
+                        email=art_email or "",
                     )
 
-                    # Montar artigo formatado
-                    progress.progress(70, text="Formatando artigo...")
-                    assembler = ArticleAssembler()
-                    formatted_doc = assembler.assemble(art_meta, source_doc)
+                # Montar artigo formatado
+                progress.progress(70, text="Formatando artigo...")
+                formatted_doc = assembler.assemble(art_meta, source_doc, skip_info_page=skip_capa)
 
-                    # Salvar em buffer
-                    progress.progress(90, text="Finalizando...")
-                    buf = io.BytesIO()
-                    formatted_doc.save(buf)
-                    art_bytes = buf.getvalue()
+                # Salvar em buffer
+                progress.progress(90, text="Finalizando...")
+                buf = io.BytesIO()
+                formatted_doc.save(buf)
+                art_bytes = buf.getvalue()
 
-                    progress.progress(100, text="Concluído!")
-                    elapsed = time.time() - start_time
+                progress.progress(100, text="Concluído!")
+                elapsed = time.time() - start_time
 
                     record_history("artigo", [art_file.name], "success", elapsed)
                     st.success(f"✅ Artigo formatado com sucesso em {elapsed:.1f}s!")
