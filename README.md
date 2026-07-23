@@ -70,6 +70,24 @@ venv\Scripts\activate  # Windows
 pip install -r requirements.txt
 ```
 
+## Web Interface
+
+IntegraTese includes a graphical web interface built with Streamlit for users who prefer a visual workflow.
+
+```bash
+# Start the web interface
+streamlit run app.py
+```
+
+The interface provides:
+- **Modo Tese**: Upload multiple .docx files, fill metadata, and generate your thesis
+- **Modo Artigo**: Format a single article with FUCAPE styles
+- **Preview**: Visualize document structure and detection confidence
+- **Validação**: Run compliance checks with interactive colored reports
+- **Configurações**: Manage AI providers, custom templates, and foreign word dictionary
+
+The app opens in your browser at `http://localhost:8501`.
+
 ## Usage
 
 ### Interactive mode
@@ -226,6 +244,22 @@ python -m venv venv
 venv\Scripts\activate
 pip install -r requirements.txt
 ```
+
+### Interface Web
+
+IntegraTese inclui uma interface web gráfica construída com Streamlit.
+
+```bash
+# Iniciar a interface web
+streamlit run app.py
+```
+
+A interface oferece:
+- **Modo Tese**: Upload de múltiplos .docx, formulário de metadados e geração da tese
+- **Modo Artigo**: Formatar um artigo individual no padrão FUCAPE
+- **Preview**: Visualizar estrutura e confiança da detecção
+- **Validação**: Executar verificações de conformidade com relatório interativo
+- **Configurações**: Gerenciar provedores de IA, templates e dicionário de termos estrangeiros
 
 ### Uso rápido
 
