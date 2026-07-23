@@ -1,4 +1,4 @@
-"""Testes unitários para ArticleAssembler (modo artigo isolado).
+﻿"""Testes unitários para ArticleAssembler (modo artigo isolado).
 
 Valida a montagem de artigo isolado conforme normas FUCAPE:
 - Página de informações com campos obrigatórios
@@ -220,7 +220,7 @@ class TestInfoPage:
         doc = assembler.assemble(article_metadata)
         for para in doc.paragraphs[:10]:  # Primeiros parágrafos (info page)
             for run in para.runs:
-                assert run.font.name == "Arial"
+                assert run.font.name == "Times New Roman"
                 assert run.font.size == Pt(12)
 
 
@@ -398,7 +398,7 @@ class TestTableFormatting:
         table_paras = [p for p in doc.paragraphs if p.text.startswith("Tabela")]
         assert len(table_paras) == 1
         for run in table_paras[0].runs:
-            assert run.font.name == "Arial"
+            assert run.font.name == "Times New Roman"
             assert run.font.size == Pt(10)
 
     def test_table_source_arial_10(
@@ -413,7 +413,7 @@ class TestTableFormatting:
         source_paras = [p for p in doc.paragraphs if p.text.startswith("Fonte:")]
         assert len(source_paras) == 1
         for run in source_paras[0].runs:
-            assert run.font.name == "Arial"
+            assert run.font.name == "Times New Roman"
             assert run.font.size == Pt(10)
 
     def test_table_content_arial_10(
@@ -433,7 +433,7 @@ class TestTableFormatting:
             for cell in row.cells:
                 for para in cell.paragraphs:
                     for run in para.runs:
-                        assert run.font.name == "Arial"
+                        assert run.font.name == "Times New Roman"
                         assert run.font.size == Pt(10)
 
     def test_table_no_lateral_borders(
@@ -480,7 +480,7 @@ class TestIllustrationFormatting:
         assert len(fig_paras) == 1
         assert "\u2014" in fig_paras[0].text  # Travessão
         for run in fig_paras[0].runs:
-            assert run.font.name == "Arial"
+            assert run.font.name == "Times New Roman"
             assert run.font.size == Pt(10)
 
     def test_figure_source_arial_10_below(
@@ -496,7 +496,7 @@ class TestIllustrationFormatting:
         source_paras = [p for p in doc.paragraphs if p.text.startswith("Fonte:")]
         assert len(source_paras) == 1
         for run in source_paras[0].runs:
-            assert run.font.name == "Arial"
+            assert run.font.name == "Times New Roman"
             assert run.font.size == Pt(10)
 
     def test_quadro_title_formatting(
@@ -546,7 +546,7 @@ class TestImageLegends:
         source_paras = [p for p in doc.paragraphs if p.text.startswith("Fonte:")]
         assert len(source_paras) == 1
         for run in source_paras[0].runs:
-            assert run.font.name == "Arial"
+            assert run.font.name == "Times New Roman"
             assert run.font.size == Pt(10)
             assert run.bold is False
 
@@ -645,5 +645,5 @@ class TestAssemblerIntegration:
 
         # Heading 1 = uppercase + bold
         assert any("INTRODUÇÃO" in t for t in texts)
-        # Heading 2 = uppercase + no bold
-        assert any("REVISÃO DA LITERATURA" in t for t in texts)
+        # Heading 2 = Title Case + bold (artigo isolado: subtítulos com primeira letra maiúscula)
+        assert any("Revisão Da Literatura" in t for t in texts)

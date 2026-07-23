@@ -1,4 +1,4 @@
-"""Assembler para modo artigo isolado.
+﻿"""Assembler para modo artigo isolado.
 
 Gera um documento Word (.docx) formatado conforme normas FUCAPE para um
 artigo acadêmico individual, sem a estrutura completa da tese.
@@ -86,25 +86,25 @@ class ArticleMetadata:
         )
 
 
-# Configuração específica do modo artigo isolado
+# Configuração específica do modo artigo isolado (Apêndice K do manual FUCAPE)
 _ARTICLE_TEMPLATE = TemplateConfig(
     margin_top=3.0,
     margin_bottom=2.0,
     margin_left=3.0,
     margin_right=2.0,
-    body_font="Arial",
+    body_font="Times New Roman",
     body_size=12.0,
-    body_line_spacing=1.0,  # Simples (diferente da tese que é duplo)
+    body_line_spacing=1.0,  # Simples
     body_paragraph_indent=1.25,
     body_spacing_before=0.0,  # Sem espaço entre parágrafos
     body_spacing_after=0.0,  # Sem espaço entre parágrafos
     body_alignment="justify",
-    heading_font="Arial",
+    heading_font="Times New Roman",
     heading_size=12.0,
     heading_spacing_before=24.0,
     heading_spacing_after=24.0,
     heading_line_spacing=1.0,
-    caption_font="Arial",
+    caption_font="Times New Roman",
     caption_size=10.0,
 )
 
@@ -271,7 +271,7 @@ class ArticleAssembler:
         title_para.paragraph_format.line_spacing = 1.0
         run = title_para.add_run(meta.titulo.upper())
         run.bold = True
-        run.font.name = "Arial"
+        run.font.name = "Times New Roman"
         run.font.size = Pt(12)
 
         # Autor — centralizado, Arial 12
@@ -343,7 +343,7 @@ class ArticleAssembler:
         para.paragraph_format.line_spacing = 1.0
         run = para.add_run(text)
         run.bold = bold
-        run.font.name = "Arial"
+        run.font.name = "Times New Roman"
         run.font.size = Pt(12)
         return para
 
@@ -364,7 +364,7 @@ class ArticleAssembler:
         para.paragraph_format.line_spacing = 1.0
         run = para.add_run(label)
         run.bold = True
-        run.font.name = "Arial"
+        run.font.name = "Times New Roman"
         run.font.size = Pt(12)
         return para
 
@@ -388,7 +388,7 @@ class ArticleAssembler:
         para.paragraph_format.line_spacing = 1.5
         para.paragraph_format.first_line_indent = Cm(0)
         run = para.add_run(text)
-        run.font.name = "Arial"
+        run.font.name = "Times New Roman"
         run.font.size = Pt(12)
         return para
 
@@ -411,7 +411,7 @@ class ArticleAssembler:
         para.paragraph_format.line_spacing = 1.5
         para.paragraph_format.first_line_indent = Cm(0)
         run = para.add_run(text)
-        run.font.name = "Arial"
+        run.font.name = "Times New Roman"
         run.font.size = Pt(12)
         run.bold = False
         return para
@@ -550,15 +550,18 @@ class ArticleAssembler:
         para.paragraph_format.space_after = Pt(self.template.heading_spacing_after)
         para.paragraph_format.line_spacing = self.template.heading_line_spacing
 
-        # Aplicar case e negrito conforme nível
+        # Aplicar case e negrito conforme nível (artigo isolado - Apêndice K FUCAPE)
+        # Títulos: maiúsculas, negrito
+        # Subtítulos: primeira letra de cada palavra maiúscula, negrito
         if level == 1:
             formatted_text = text.upper()
             bold = True
         elif level == 2:
-            formatted_text = text.upper()
-            bold = False
+            # Subtítulo: Title Case + negrito (manual: "primeira letra de cada palavra em maiúsculo e negrito")
+            formatted_text = text.title()
+            bold = True
         elif level == 3:
-            # Preserve original case — author should have correct sentence case
+            # Preserve original case
             formatted_text = text
             bold = True
         else:  # level 4
