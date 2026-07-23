@@ -10,7 +10,7 @@
 
 # --- Dados do Autor e Trabalho (obrigatório) ---
 
-# Nome completo do autor
+# Nome completo do autor (obrigatório)
 autor: "Nome Completo do Autor"
 
 # Título da tese (obrigatório)
@@ -21,6 +21,9 @@ subtitulo: null
 
 # Nome completo do orientador (obrigatório)
 orientador: "Prof. Dr. Nome do Orientador"
+
+# Nome do coorientador (opcional)
+# coorientador: "Prof. Dr. Nome do Coorientador"
 
 # Programa de pós-graduação (obrigatório)
 programa: "Programa de Pós-Graduação em Administração"
@@ -36,6 +39,7 @@ ano: 2025
 
 # --- Banca Examinadora ---
 # Lista de membros da banca com nome, titulação e instituição
+# Mínimo 2 membros para perfil "defesa"
 banca:
   - nome: "Prof. Dr. Membro Um"
     titulacao: "Doutor em Administração"
@@ -47,74 +51,122 @@ banca:
     titulacao: "Doutor em Economia"
     instituicao: "Universidade de São Paulo"
 
-# --- Resumo e Abstract (obrigatório) ---
+# --- Resumo e Abstract (obrigatório para perfil "defesa") ---
 
 # Resumo geral da tese em português (150-500 palavras)
 resumo: |
   Insira aqui o resumo geral da tese em português.
-  O resumo deve conter entre 150 e 500 palavras.
+  O resumo deve conter entre 150 e 500 palavras, apresentando
+  de forma concisa o objetivo, a metodologia, os principais
+  resultados e as conclusões do trabalho.
 
-# Palavras-chave do resumo (3-5 termos)
+# Palavras-chave do resumo (3-5 termos, separados por ponto-e-vírgula na saída)
 palavras_chave:
   - "Palavra-chave 1"
   - "Palavra-chave 2"
   - "Palavra-chave 3"
+  - "Palavra-chave 4"
+  - "Palavra-chave 5"
 
 # Abstract em inglês (150-500 palavras)
 abstract: |
   Insert here the general abstract in English.
-  The abstract should contain between 150 and 500 words.
+  The abstract should contain between 150 and 500 words,
+  concisely presenting the objective, methodology, main
+  results, and conclusions of the work.
 
 # Keywords (3-5 terms)
 keywords:
   - "Keyword 1"
   - "Keyword 2"
   - "Keyword 3"
+  - "Keyword 4"
+  - "Keyword 5"
 
-# --- Configurações Opcionais ---
+# --- Configurações de Documento ---
 
 # Perfil do documento: "defesa" (padrão) ou "qualificacao"
-# - defesa: exige todos os elementos obrigatórios e banca com mínimo 2 membros
-# - qualificacao: permite elementos opcionais (resumo, abstract, intro, conclusão)
+# - defesa: exige todos os elementos obrigatórios (resumo, abstract,
+#   introdução geral, conclusão geral) e banca com mínimo 2 membros
+# - qualificacao: permite elementos opcionais (resumo, abstract,
+#   introdução geral, conclusão geral podem ser omitidos)
 perfil: "defesa"
 
-# Número de artigos na tese (padrão: 3)
+# Número de artigos na tese (padrão: 3, mínimo: 1, máximo: 10)
 num_artigos: 3
 
 # Ordem de apresentação dos artigos (opcional)
 # Se não informado, usa a ordem natural (1, 2, 3)
-# Exemplo: [2, 1, 3] apresenta o artigo 2 primeiro
+# Exemplo: [2, 1, 3] apresenta o artigo 2 primeiro, depois 1, depois 3
+# Os números referem-se à posição original dos artigos no mapeamento
 ordem_artigos: null
 
 # Caminho para template .docx customizado (opcional)
-# Se não informado, usa o template padrão FUCAPE
+# Se não informado, usa o template padrão FUCAPE embutido
+# O template deve conter ao menos os estilos: Heading 1, Heading 2, Heading 3
 template_customizado: null
 
 # --- Idiomas Adicionais (opcional) ---
 # Resumos em idiomas além de português e inglês
+# Posicionados após o Abstract na seção pré-textual
+# Cada entrada deve conter: idioma (código ISO 639-1), resumo e palavras_chave
+#
+# Códigos de idioma suportados:
+#   es = Espanhol (título: RESUMEN)
+#   fr = Francês (título: RÉSUMÉ)
+#   de = Alemão (título: ZUSAMMENFASSUNG)
+#   it = Italiano (título: RIASSUNTO)
+#   Outros idiomas: título gerado como "RESUMO (CÓDIGO)"
+#
 # idiomas_adicionais:
 #   - idioma: "es"
-#     resumo: "Resumen en español..."
-#     palavras_chave: ["Palabra 1", "Palabra 2"]
+#     resumo: |
+#       Inserte aquí el resumen en español.
+#       El resumen debe contener entre 150 y 500 palabras.
+#     palavras_chave:
+#       - "Palabra clave 1"
+#       - "Palabra clave 2"
+#       - "Palabra clave 3"
+#   - idioma: "fr"
+#     resumo: |
+#       Insérez ici le résumé en français.
+#     palavras_chave:
+#       - "Mot-clé 1"
+#       - "Mot-clé 2"
 
 # --- Termos Estrangeiros Adicionais (opcional) ---
-# Palavras que devem receber formatação itálica no texto
+# Palavras adicionais que devem receber formatação itálica no texto.
+# Serão adicionados ao dicionário interno de termos estrangeiros.
+# Não inclua termos que já fazem parte do dicionário padrão
+# (et al., stakeholders, framework, etc.)
+#
 # termos_estrangeiros_adicionais:
-#   - "benchmarking"
-#   - "compliance"
+#   - "fintech"
+#   - "proptech"
+#   - "regtech"
+#   - "data-driven"
 
 # --- Assistente de IA (opcional) ---
-# Provider de IA para detecção de estrutura e classificação
-# Opções: "gemini" ou "groq"
+# Provider de IA para detecção automática de estrutura e classificação
+# de conteúdo em documentos sem estilos de Heading.
+# Opções: "gemini" (Gemini Flash) ou "groq" (Groq)
+# A chave de API pode ser fornecida aqui ou via variável de ambiente:
+#   INTEGRATESE_AI_KEY ou GEMINI_API_KEY ou GROQ_API_KEY
+#
 # ai_provider: "gemini"
-# ai_api_key: "SUA_API_KEY"  # Ou defina via variável de ambiente
+# ai_api_key: "SUA_API_KEY"
 
 # --- Mapeamento Direto (modo batch, opcional) ---
-# Associação direta de arquivos às seções da tese
-# Útil para execução automatizada sem interação
+# Associação direta de arquivos às seções da tese.
+# Útil para execução automatizada sem interação com o usuário.
+# Caminhos relativos são resolvidos a partir do diretório do arquivo de metadados.
+#
 # mapeamento:
 #   introducao: "caminho/para/introducao.docx"
 #   artigo_1: "caminho/para/artigo1.docx"
 #   artigo_2: "caminho/para/artigo2.docx"
 #   artigo_3: "caminho/para/artigo3.docx"
 #   conclusao: "caminho/para/conclusao.docx"
+#   agradecimentos: "caminho/para/agradecimentos.docx"
+#   dedicatoria: "caminho/para/dedicatoria.docx"
+#   epigrafe: "caminho/para/epigrafe.docx"
