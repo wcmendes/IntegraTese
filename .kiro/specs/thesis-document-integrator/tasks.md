@@ -136,7 +136,7 @@ Implementação incremental do IntegraTese — aplicação CLI Python para integ
     - **Property 2: Zotero Field XML Preservation**
     - **Validates: Requirements 3.1, 3.2, 25.1, 25.2, 25.3**
 
-- [~] 5. Checkpoint - Parser, Style Engine e Zotero
+- [ ] 5. Checkpoint - Parser, Style Engine e Zotero
   - Ensure all tests pass, ask the user if questions arise.
 
 - [x] 6. Structure Detector e Content Mapper
@@ -234,7 +234,7 @@ Implementação incremental do IntegraTese — aplicação CLI Python para integ
     - Tratar bookmarks e REF fields do Word
     - _Requirements: 20.1, 20.2, 20.3_
 
-  - [~] 8.3 Implementar verificador de consistência citação-referência
+  - [ ] 8.3 Implementar verificador de consistência citação-referência
     - Criar `integratese/references/citation_checker.py`
     - Implementar comparação citações autor-data vs. lista de referências por artigo
     - Detectar citações órfãs e referências não utilizadas
@@ -251,11 +251,11 @@ Implementação incremental do IntegraTese — aplicação CLI Python para integ
     - **Property 14: Citation-Reference Consistency**
     - **Validates: Requirements 33.1, 33.2, 33.3, 33.4**
 
-- [~] 9. Checkpoint - Assembler e Referências
+- [ ] 9. Checkpoint - Assembler e Referências
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 10. Validator — Verificações de conformidade
-  - [~] 10.1 Implementar orquestrador de validações
+  - [ ] 10.1 Implementar orquestrador de validações
     - Criar `integratese/validator/__init__.py`
     - Criar `integratese/validator/validator.py` com classe Validator
     - Implementar `validate(doc, metadata) -> ValidationReport`
@@ -263,23 +263,23 @@ Implementação incremental do IntegraTese — aplicação CLI Python para integ
     - Classificar issues por severidade (error, warning)
     - _Requirements: 14.1, 14.7_
 
-  - [~] 10.2 Implementar checkers de contagem e conteúdo
+  - [ ] 10.2 Implementar checkers de contagem e conteúdo
     - Criar `integratese/validator/word_count.py`: contagem de palavras por seção, verificar limites (resumo geral 150-500, resumo artigo max 250)
     - Criar `integratese/validator/element_checker.py`: verificar se tabelas/ilustrações possuem título e fonte
     - _Requirements: 14.2, 14.3, 14.4, 14.5, 14.6, 38.1, 38.2, 38.3, 38.4, 38.5_
 
-  - [~] 10.3 Implementar checkers de formatação
+  - [ ] 10.3 Implementar checkers de formatação
     - Criar `integratese/validator/heading_checker.py`: verificar capitalização de títulos por nível
     - Criar `integratese/validator/image_checker.py`: verificar DPI de imagens (min 300)
     - Criar `integratese/validator/blank_page_checker.py`: detectar páginas em branco indesejadas
     - _Requirements: 37.1, 37.2, 37.3, 37.4, 39.1, 39.2, 39.3, 40.1, 40.2, 40.3_
 
-  - [~] 10.4 Implementar checkers de referências e URLs
+  - [ ] 10.4 Implementar checkers de referências e URLs
     - Criar `integratese/validator/url_checker.py`: verificação HTTP HEAD com timeout 10s, retry
     - Criar `integratese/validator/duplicate_ref_checker.py`: detectar referências duplicadas entre artigos
     - _Requirements: 41.1, 41.2, 41.3, 41.4, 34.1, 34.2, 34.3_
 
-  - [~] 10.5 Implementar gerador de relatório
+  - [ ] 10.5 Implementar gerador de relatório
     - Criar `integratese/validator/report.py`
     - Implementar `to_text()`: relatório em texto para console
     - Implementar `to_html()`: relatório HTML navegável com âncoras, resumo executivo, links internos
@@ -291,26 +291,26 @@ Implementação incremental do IntegraTese — aplicação CLI Python para integ
     - **Validates: Requirements 38.1-38.5, 39.1-39.3**
 
 - [ ] 11. CLI Layer — Interface de linha de comando
-  - [~] 11.1 Implementar comandos Click e roteamento
+  - [ ] 11.1 Implementar comandos Click e roteamento
     - Criar `integratese/cli/__init__.py`
     - Criar `integratese/cli/app.py` com Click commands: `tese`, `artigo`, `preview`, `dry-run`, `historico`, `template-meta`
     - Implementar argumentos: --sources, --metadata, --output, --mode, --pdf, --dry-run
     - Criar `integratese.py` (entry point)
     - _Requirements: 30.1, 30.2, 30.3, 30.4, 45.1_
 
-  - [~] 11.2 Implementar modo interativo
+  - [ ] 11.2 Implementar modo interativo
     - Criar `integratese/cli/interactive.py`
     - Implementar prompts para mapeamento de documentos (Rich prompts)
     - Implementar confirmação de sugestões de detecção
     - Implementar preview interativo da estrutura
     - _Requirements: 10.1, 13.3, 18.1, 18.2, 18.3, 18.4, 30.1_
 
-  - [~] 11.3 Implementar formatadores de saída
+  - [ ] 11.3 Implementar formatadores de saída
     - Criar `integratese/cli/formatters.py`
     - Implementar formatação Rich para: preview hierárquico, relatório de validação, histórico, progress bars
     - _Requirements: 18.1, 18.4, 30.1_
 
-  - [~] 11.4 Implementar modo dry-run e preview
+  - [ ] 11.4 Implementar modo dry-run e preview
     - Implementar processamento completo sem geração de arquivo final
     - Exibir relatório: estrutura detectada, mapeamento proposto, contagens, validações
     - Implementar preview de estrutura com indicação de fonte por seção
@@ -322,11 +322,11 @@ Implementação incremental do IntegraTese — aplicação CLI Python para integ
     - Testar validação de inputs
     - _Requirements: 30.1, 30.2, 30.3, 30.4_
 
-- [~] 12. Checkpoint - Validator e CLI
+- [ ] 12. Checkpoint - Validator e CLI
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 13. Exporter — Exportação PDF
-  - [~] 13.1 Implementar exportador PDF via LibreOffice
+  - [ ] 13.1 Implementar exportador PDF via LibreOffice
     - Criar `integratese/exporter/__init__.py`
     - Criar `integratese/exporter/pdf_exporter.py` com classe PDFExporter
     - Implementar `check_libreoffice_available()`: detecção de LibreOffice headless
@@ -335,27 +335,27 @@ Implementação incremental do IntegraTese — aplicação CLI Python para integ
     - _Requirements: 29.1, 29.2, 29.3_
 
 - [ ] 14. Services — Backup, Histórico, Logger
-  - [~] 14.1 Implementar gerenciador de backup
+  - [ ] 14.1 Implementar gerenciador de backup
     - Criar `integratese/services/__init__.py`
     - Criar `integratese/services/backup.py` com classe BackupManager
     - Implementar `create_backup`: cópia com sufixo timestamp
     - Implementar `cleanup_old_backups`: manter máximo 5, remover antigos
     - _Requirements: 22.1, 22.2, 22.3_
 
-  - [~] 14.2 Implementar rastreador de histórico
+  - [ ] 14.2 Implementar rastreador de histórico
     - Criar `integratese/services/history.py` com classe HistoryTracker
     - Implementar `record_execution`: registrar em `.integrador_historico.json`
     - Implementar `get_history` e `cleanup` (max 50 entradas)
     - _Requirements: 47.1, 47.2, 47.3, 47.4_
 
-  - [~] 14.3 Implementar logger de processamento
+  - [ ] 14.3 Implementar logger de processamento
     - Criar `integratese/services/logger.py` com classe ProcessingLogger
     - Implementar logging de: extrações por documento, alterações de estilo, sumário final com duração
     - Implementar salvar log em arquivo com timestamp
     - _Requirements: 31.1, 31.2, 31.3, 31.4_
 
 - [ ] 15. AI Assistant — Assistência por IA (opcional)
-  - [~] 15.1 Implementar interface e clientes de IA
+  - [ ] 15.1 Implementar interface e clientes de IA
     - Criar `integratese/ai/__init__.py`
     - Criar `integratese/ai/client.py` com Protocol AIClient
     - Criar `integratese/ai/gemini_client.py` com GeminiFlashClient
@@ -363,7 +363,7 @@ Implementação incremental do IntegraTese — aplicação CLI Python para integ
     - Criar `integratese/ai/prompts.py` com prompts para análise de estrutura e classificação
     - _Requirements: 35.1, 35.2, 35.3, 35.5_
 
-  - [~] 15.2 Implementar AI Assistant com fallback
+  - [ ] 15.2 Implementar AI Assistant com fallback
     - Criar `integratese/ai/assistant.py` com classe AIAssistant (wrapper)
     - Implementar `is_available()`: verificar configuração e conectividade
     - Implementar `infer_sections`: análise semântica para detecção de estrutura
@@ -372,7 +372,7 @@ Implementação incremental do IntegraTese — aplicação CLI Python para integ
     - _Requirements: 35.4, 35.6, 35.7_
 
 - [ ] 16. Revisão Incremental
-  - [~] 16.1 Implementar atualização parcial de artigos
+  - [ ] 16.1 Implementar atualização parcial de artigos
     - Adicionar funcionalidade em `integratese/assembler/thesis_assembler.py`
     - Implementar substituição de artigo específico mantendo restante intacto
     - Renumerar elementos do artigo atualizado
@@ -385,41 +385,41 @@ Implementação incremental do IntegraTese — aplicação CLI Python para integ
     - **Validates: Requirements 32.1, 32.2, 32.3**
 
 - [ ] 17. Funcionalidades complementares
-  - [~] 17.1 Implementar suporte a múltiplos idiomas de resumo
+  - [ ] 17.1 Implementar suporte a múltiplos idiomas de resumo
     - Adicionar lógica em assembler para posicionar resumos adicionais após Abstract
     - Formatação: título centralizado, negrito, maiúsculas, Arial 12; texto justificado, espaçamento 1,5
     - Incluir palavras-chave por idioma
     - _Requirements: 26.1, 26.2, 26.3_
 
-  - [~] 17.2 Implementar perfis de formatação (qualificação vs. defesa)
+  - [ ] 17.2 Implementar perfis de formatação (qualificação vs. defesa)
     - Adicionar lógica de perfil ao assembler
     - Perfil "qualificacao": elementos opcionais (resumo, abstract, introdução, conclusão geral)
     - Perfil "defesa": exigir todos os elementos, reportar erro se ausente
     - Default: "defesa"
     - _Requirements: 43.1, 43.2, 43.3, 43.4_
 
-  - [~] 17.3 Implementar suporte a template customizado
+  - [ ] 17.3 Implementar suporte a template customizado
     - Implementar leitura de template .docx fornecido pelo usuário
     - Validar presença de Heading 1/2/3 no template
     - Extrair configurações de estilo do template customizado
     - _Requirements: 44.1, 44.2, 44.3, 44.4_
 
-  - [~] 17.4 Implementar ordenação configurável de artigos
+  - [ ] 17.4 Implementar ordenação configurável de artigos
     - Implementar reordenação baseada em `ordem_artigos` do metadados
     - Manter numeração independente correta após reordenação
     - _Requirements: 27.1, 27.2, 27.3_
 
-  - [~] 17.5 Criar recursos embutidos
+  - [ ] 17.5 Criar recursos embutidos
     - Criar `integratese/resources/foreign_words.json` com dicionário de termos estrangeiros
     - Criar `integratese/resources/metadata_template.yaml` com modelo de metadados completo
     - Incluir `integratese/resources/fucape_template.docx` (placeholder para template base)
     - _Requirements: 21.4, 48.2_
 
-- [~] 18. Checkpoint - Integração completa
+- [ ] 18. Checkpoint - Integração completa
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 19. Hypothesis Strategies e testes de integração
-  - [~] 19.1 Implementar Hypothesis strategies customizadas
+  - [ ] 19.1 Implementar Hypothesis strategies customizadas
     - Criar `tests/strategies.py`
     - Implementar strategies para: Paragraph, Run, ZoteroField, EmbeddedImage, ArticleContent, Metadata
     - Implementar strategy para documentos .docx válidos mínimos
@@ -443,7 +443,7 @@ Implementação incremental do IntegraTese — aplicação CLI Python para integ
     - Testar fallback quando IA indisponível
     - _Requirements: 35.4, 35.7_
 
-- [~] 20. Final checkpoint - Ensure all tests pass
+- [ ] 20. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Notes
