@@ -268,47 +268,62 @@ def export_to_pdf(docx_bytes: bytes, filename: str) -> Optional[bytes]:
 
 def run_validation(parsed_docs, metadata=None):
     """Executa validação nos documentos parseados."""
-    from integratese.validator import Validator
-    from integratese.models.validation import ValidationReport
+    from integratese.models.validation import ValidationIssue, ValidationReport, DocumentStatistics
+    import time
 
-    validator = Validator()
-
-    # Tentar carregar checkers disponíveis
-    try:
-        from integratese.validator.word_count_checker import WordCountChecker
-        validator.register_checker(WordCountChecker())
-    except ImportError:
-        pass
-    try:
-        from integratese.validator.heading_checker import HeadingChecker
-        validator.register_checker(HeadingChecker())
-    except ImportError:
-        pass
-    try:
-        from integratese.validator.element_checker import ElementChecker
-        validator.register_checker(ElementChecker())
-    except ImportError:
-        pass
-    try:
-        from integratese.validator.image_checker import ImageChecker
-        validator.register_checker(ImageChecker())
-    except ImportError:
-        pass
-    try:
-        from integratese.validator.zotero_checker import ZoteroChecker
-        validator.register_checker(ZoteroChecker())
-    except ImportError:
-        pass
-    try:
-        from integratese.validator.url_checker import URLChecker
-        validator.register_checker(URLChecker())
-    except ImportError:
-        pass
-
-    # Validar cada documento
     all_reports = []
+
     for doc in parsed_docs:
-        report = validator.validate(doc, metadata)
+        start = time.time()
+        issues: list = []
+
+        # Heading checker
+        try:
+            from integratese.validator.heading_checker import HeadingChecker
+            hc = HeadingChecker()
+            hc_issues = hc.check(doc.headings, doc.paragraphs)
+            issues.extend(hc_issues)
+        except Exception:
+            pass
+
+        # Image checker
+        try:
+            from integratese.validator.image_checker import ImageChecker
+            from integratese.parser.image_extractor import ImageExtractor
+            from docx import Document as DocxDoc
+            ic = ImageChecker()
+            img_doc = DocxDoc(str(doc.path))
+            images = ImageExtractor().extract(img_doc)
+            ic_issues = ic.check(images)
+            issues.extend(ic_issues)
+        except Exception:
+            pass
+
+        # Word count (resumo se disponível nos metadados)
+        try:
+            from integratese.validator.word_count import WordCountChecker
+            wc = WordCountChecker()
+            if metadata and metadata.resumo:
+                wc_issues = wc.check_resumo_geral(metadata.resumo)
+                issues.extend(wc_issues)
+            if metadata and metadata.abstract:
+                wc_issues = wc.check_abstract_geral(metadata.abstract)
+                issues.extend(wc_issues)
+        except Exception:
+            pass
+
+        elapsed = time.time() - start
+        zotero_count = len(doc.zotero_fields) if hasattr(doc, 'zotero_fields') and doc.zotero_fields else 0
+        stats = DocumentStatistics(
+            total_paragraphs=len(doc.paragraphs),
+            total_zotero_fields=zotero_count,
+            total_images=0,
+            total_tables=0,
+            total_equations=0,
+            total_footnotes=0,
+            processing_time_seconds=elapsed,
+        )
+        report = ValidationReport(issues=issues, statistics=stats)
         all_reports.append((doc.path.name, report))
 
     return all_reports
