@@ -659,22 +659,22 @@ elif page == "📝 Modo Artigo":
                 progress.progress(100, text="Concluído!")
                 elapsed = time.time() - start_time
 
-                    record_history("artigo", [art_file.name], "success", elapsed)
-                    st.success(f"✅ Artigo formatado com sucesso em {elapsed:.1f}s!")
+                record_history("artigo", [art_file.name], "success", elapsed)
+                st.success(f"✅ Artigo formatado com sucesso em {elapsed:.1f}s!")
 
-                    st.download_button(
-                        "📥 Baixar Artigo Formatado (.docx)",
-                        data=art_bytes,
-                        file_name=f"artigo_formatado_{art_path.stem}.docx",
-                        mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                        use_container_width=True,
-                    )
+                st.download_button(
+                    "📥 Baixar Artigo Formatado (.docx)",
+                    data=art_bytes,
+                    file_name=f"artigo_formatado_{art_path.stem}.docx",
+                    mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    use_container_width=True,
+                )
 
-                except Exception as e:
-                    elapsed = time.time() - start_time
-                    record_history("artigo", [art_file.name], "failure", elapsed, str(e))
-                    st.error(f"❌ Erro ao formatar artigo: {e}")
-                    st.exception(e)
+            except Exception as e:
+                elapsed = time.time() - start_time
+                record_history("artigo", [art_file.name], "failure", elapsed, str(e))
+                st.error(f"❌ Erro ao formatar artigo: {e}")
+                st.exception(e)
 
 
 # ===========================================================================
